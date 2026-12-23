@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OfflineMesh — Offline-First Collaborative Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS: WARM PEACH PARCHMENT (LIGHT) & SMOKED ESPRESSO (DARK)
+       Strict rules: Zero gradients, zero drop-shadow glows, 1px borders.
+    ===================================================================== */
+    :root, [data-theme="light"] {
+      --bg-workspace: #F6E8DB;
+      --bg-paper: #FCF6EF;
+      --bg-panel: #EFE0D0;
+      --bg-hover: #E6D3BF;
+
+      --border-main: #D8C1AB;
+      --border-strong: #C5AA90;
+      --border-subtle: #E5D2BF;
+
+      --ink-primary: #241C16;
+      --ink-secondary: #6B5747;
+      --ink-tertiary: #8F7966;
+
+      --accent: #C85A32;
+      --accent-hover: #AE4924;
+      --accent-soft: #F3DCD0;
+      --accent-ink: #FFFFFF;
+
+      /* Status Tokens */
+      --st-synced-text: #245C3E;
+      --st-synced-bg: #E1EFE5;
+      --st-synced-border: #B5D6BF;
+      --st-synced-dot: #2E7D52;
+
+      --st-syncing-text: #8A5311;
+      --st-syncing-bg: #F8EAD0;
+      --st-syncing-border: #E2C28B;
+      --st-syncing-dot: #C2781A;
+
+      --st-offline-text: #594B40;
+      --st-offline-bg: #E8DBD0;
+      --st-offline-border: #C8B5A5;
+      --st-offline-dot: #7A6A5E;
+
+      --st-conflict-text: #9E2A2B;
+      --st-conflict-bg: #F9DFDD;
+      --st-conflict-border: #E2A9A5;
+      --st-conflict-dot: #C43638;
+
+      --st-error-text: #8C2318;
+      --st-error-bg: #F7DCD9;
+      --st-error-border: #DFA59F;
+      --st-error-dot: #B52F22;
+    }
+
+    [data-theme="dark"] {
+      --bg-workspace: #1B1613;
+      --bg-paper: #241D18;
+      --bg-panel: #2D241E;
+      --bg-hover: #382D26;
+
+      --border-main: #42352C;
+      --border-strong: #57473C;
+      --border-subtle: #352B24;
+
+      --ink-primary: #F6E8DB;
+      --ink-secondary: #B9A696;
+      --ink-tertiary: #8E7B6C;
+
+      --accent: #E37B52;
+      --accent-hover: #EE8D67;
+      --accent-soft: #3B261E;
+      --accent-ink: #1B1613;
+
+      /* Dark Status Tokens */
+      --st-synced-text: #8AD4A8;
+      --st-synced-bg: #1B2E23;
+      --st-synced-border: #2C4E3A;
+      --st-synced-dot: #4CAF73;
+
+      --st-syncing-text: #F0C475;
+      --st-syncing-bg: #332714;
+      --st-syncing-border: #59431E;
+      --st-syncing-dot: #E09F3E;
+
+      --st-offline-text: #C7B7A8;
+      --st-offline-bg: #2C2520;
+      --st-offline-border: #4A3E36;
+      --st-offline-dot: #9E8C7D;
+
+      --st-conflict-text: #F5A3A4;
+      --st-conflict-bg: #3A1D1E;
+      --st-conflict-border: #6B3234;
+      --st-conflict-dot: #E0585A;
+
+      --st-error-text: #F49E95;
+      --st-error-bg: #381B18;
+      --st-error-border: #662D28;
+      --st-error-dot: #DF5648;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-workspace);
+      color: var(--ink-primary);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .bg-workspace { background-color: var(--bg-workspace); }
+    .bg-paper { background-color: var(--bg-paper); }
+    .bg-panel { background-color: var(--bg-panel); }
+    .bg-hover { background-color: var(--bg-hover); }
+    .bg-accent-soft { background-color: var(--accent-soft); }
+
+    .border-main { border-color: var(--border-main); }
+    .border-strong { border-color: var(--border-strong); }
+    .border-subtle { border-color: var(--border-subtle); }
+
+    .ink-primary { color: var(--ink-primary); }
+    .ink-secondary { color: var(--ink-secondary); }
+    .ink-tertiary { color: var(--ink-tertiary); }
+    .ink-accent { color: var(--accent); }
+
+    /* Buttons (Crisp 4px-6px radius, 1px borders, no shadows) */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 4px;
+      border: 1px solid var(--border-main);
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) {
+      background-color: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    .btn-active {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .btn-sm {
+      height: 26px;
+      padding: 0 8px;
+      font-size: 11px;
+    }
+
+    /* Status Tag (4px radius, 1px border, 6px solid indicator dot) */
+    .status-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .status-synced {
+      color: var(--st-synced-text);
+      background-color: var(--st-synced-bg);
+      border-color: var(--st-synced-border);
+    }
+    .status-synced .status-dot { background-color: var(--st-synced-dot); }
+
+    .status-syncing {
+      color: var(--st-syncing-text);
+      background-color: var(--st-syncing-bg);
+      border-color: var(--st-syncing-border);
+    }
+    .status-syncing .status-dot { background-color: var(--st-syncing-dot); }
+
+    .status-offline {
+      color: var(--st-offline-text);
+      background-color: var(--st-offline-bg);
+      border-color: var(--st-offline-border);
+    }
+    .status-offline .status-dot { background-color: var(--st-offline-dot); }
+
+    .status-conflict {
+      color: var(--st-conflict-text);
+      background-color: var(--st-conflict-bg);
+      border-color: var(--st-conflict-border);
+    }
+    .status-conflict .status-dot { background-color: var(--st-conflict-dot); }
+
+    .status-error {
+      color: var(--st-error-text);
+      background-color: var(--st-error-bg);
+      border-color: var(--st-error-border);
+    }
+    .status-error .status-dot { background-color: var(--st-error-dot); }
+
+    /* Crisp Switch */
+    .switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 32px;
+      height: 18px;
+      border-radius: 4px;
+      background-color: var(--bg-hover);
+      border: 1px solid var(--border-strong);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .switch[data-checked="true"] {
+      background-color: var(--accent);
+      border-color: var(--accent);
+    }
+    .switch[data-checked="true"].switch-danger {
+      background-color: var(--st-error-dot);
+      border-color: var(--st-error-dot);
+    }
+    .switch-knob {
+      position: absolute;
+      left: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      background-color: var(--bg-paper);
+      transition: transform 0.12s ease;
+    }
+    .switch[data-checked="true"] .switch-knob {
+      transform: translateX(14px);
+    }
+
+    /* Editor Textarea */
+    .editor-area {
+      width: 100%;
+      resize: none;
+      outline: none;
+      background: transparent;
+      color: var(--ink-primary);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-size: 15px;
+      line-height: 1.7;
+    }
+    .editor-area.is-mono {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .merge-area {
+      width: 100%;
+      resize: vertical;
+      outline: none;
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      padding: 10px 12px;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .merge-area:focus {
+      border-color: var(--accent);
+    }
+
+    /* Conflict Surface */
+    .conflict-banner {
+      background-color: var(--st-conflict-bg);
+      border-bottom: 1px solid var(--st-conflict-border);
+    }
+
+    /* Subtle Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+  <!-- ==================== 1. TOP NAVIGATION BAR ==================== -->
+  <header class="h-12 bg-panel border-b border-main px-3 flex items-center justify-between gap-2 shrink-0">
+    <!-- Left: Brand + Document Title + Doc ID + Share -->
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Minimal geometric OfflineMesh SVG (16px) -->
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" class="ink-accent shrink-0" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="4.5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="10" y="1.5" width="4.5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="5.75" y="10" width="4.5" height="4.5" rx="1" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M6 3.75H10M3.75 6V9.25L5.75 11.25M12.25 6V9.25L10.25 11.25" stroke="currentColor" stroke-width="1.3"/>
+        </svg>
+        <span class="font-semibold text-[13px] tracking-tight hidden sm:inline">OfflineMesh</span>
+      </div>
+
+      <span class="ink-tertiary text-xs select-none">/</span>
+
+      <input
+        id="docTitleInput"
+        type="text"
+        value="Project Sync Notes"
+        aria-label="Document Title"
+        class="bg-transparent border border-transparent hover:border-main focus:border-strong focus:bg-paper rounded px-1.5 py-0.5 text-[13px] font-medium ink-primary outline-none w-32 sm:w-44 truncate"
+      />
+
+      <span class="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-paper border border-main font-mono text-[11px] ink-secondary shrink-0">
+        doc-4829
+      </span>
+
+      <button id="shareBtn" class="btn btn-sm" title="Share document">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M10.5 2.5L13.5 5.5L10.5 8.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M13.5 5.5H6.5C4.29 5.5 2.5 7.29 2.5 9.5V13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span class="hidden sm:inline">Share</span>
+      </button>
+    </div>
+
+    <!-- Center: Mode Switcher Tabs -->
+    <div class="flex items-center bg-workspace border border-main rounded p-0.5 shrink-0" role="tablist" aria-label="Workspace Mode">
+      <button id="modeSingleBtn" role="tab" aria-selected="true" class="px-2.5 py-1 text-[12px] font-medium rounded-sm bg-paper ink-primary border border-main">
+        Single Editor
+      </button>
+      <button id="modeDualBtn" role="tab" aria-selected="false" class="px-2.5 py-1 text-[12px] font-medium rounded-sm ink-secondary border border-transparent hover:ink-primary">
+        Dual-Client Demo (A &amp; B)
+      </button>
+    </div>
+
+    <!-- Right: Collaborators + Live Sync Status + Inspector + Theme -->
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- Collaborator Initials -->
+      <div class="hidden xl:flex items-center gap-1">
+        <span title="User A · device-A (You)" class="w-6 h-6 rounded bg-paper border border-main flex items-center justify-center font-mono text-[10px] font-medium ink-primary cursor-default">UA</span>
+        <span title="User B · device-B (Collaborator)" class="w-6 h-6 rounded bg-paper border border-main flex items-center justify-center font-mono text-[10px] font-medium ink-secondary cursor-default">UB</span>
+      </div>
+
+      <!-- Global Sync Status Tag (Single Mode) -->
+      <div id="globalStatusWrap" class="flex items-center gap-1.5">
+        <div id="globalStatusTag" class="status-tag status-synced">
+          <span class="status-dot"></span>
+          <span id="globalStatusLabel" class="hidden sm:inline">All changes synced</span>
+        </div>
+        <button id="globalRetryBtn" class="hidden btn btn-sm btn-primary">Retry Sync</button>
+      </div>
+
+      <!-- Inspector Toggle (Single Mode) -->
+      <button id="inspectorToggleBtn" class="btn btn-sm" title="Toggle Sync Inspector">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M10 2.5V13.5" stroke="currentColor" stroke-width="1.4"/>
+        </svg>
+        <span class="hidden lg:inline">Inspector</span>
+      </button>
+
+      <!-- Theme Toggle (Light #F6E8DB / Dark #1B1613) -->
+      <button id="themeToggleBtn" class="btn btn-sm px-2" title="Toggle Light / Dark Theme" aria-label="Toggle Theme">
+        <svg id="iconSun" width="14" height="14" viewBox="0 0 16 16" fill="none" class="hidden" aria-hidden="true">
+          <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M8 1.5V3M8 13V14.5M1.5 8H3M13 8H14.5M3.4 3.4L4.5 4.5M11.5 11.5L12.6 12.6M12.6 3.4L11.5 4.5M4.5 11.5L3.4 12.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+        <svg id="iconMoon" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.5 5.5 0 1 0 7 7Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- ==================== 2. SINGLE EDITOR MODE ==================== -->
+    <section id="singleEditorView" class="flex-1 flex min-h-0 overflow-hidden">
+      <!-- Left/Center Editor Column -->
+      <div class="flex-1 flex flex-col min-w-0 min-h-0 bg-workspace">
+
+        <!-- Compact Simulation Control Strip -->
+        <div class="bg-panel border-b border-main px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="simOfflineBtn" class="btn btn-sm">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M2.5 6.5C5.5 3.8 10.5 3.8 13.5 6.5M4.8 9C6.6 7.4 9.4 7.4 11.2 9M7.2 11.5C7.6 11.1 8.4 11.1 8.8 11.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+              <span id="simOfflineBtnLabel">Go Offline</span>
+            </button>
+
+            <label class="inline-flex items-center gap-1.5 px-2 h-[26px] rounded bg-paper border border-main text-[11px] font-medium ink-primary cursor-pointer select-none">
+              <span>Server Failure</span>
+              <button id="simServerFailToggle" type="button" class="switch switch-danger" data-checked="false" aria-label="Simulate Server Failure">
+                <span class="switch-knob"></span>
+              </button>
+            </label>
+
+            <div class="h-4 w-px border-l border-main mx-0.5 hidden sm:block"></div>
+
+            <button id="simRemoteSafeBtn" class="btn btn-sm">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="4" cy="3.5" r="1.5" stroke="currentColor" stroke-width="1.4"/>
+                <circle cx="4" cy="12.5" r="1.5" stroke="currentColor" stroke-width="1.4"/>
+                <circle cx="12" cy="8" r="1.5" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M4 5V11M4 5C4 7 6 8 10.5 8" stroke="currentColor" stroke-width="1.4"/>
+              </svg>
+              Inject Remote Non-Conflicting Edit
+            </button>
+
+            <button id="simRemoteConflictBtn" class="btn btn-sm">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 2L14 13H2L8 2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M8 6.5V9.5M8 11.3V11.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+              Inject Overlapping Conflict
+            </button>
+
+            <button id="simDupOpBtn" class="btn btn-sm" title="Re-submit last acknowledged operationId">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="5" y="5" width="8.5" height="8.5" rx="1" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M3.5 11H2.5V2.5H11V3.5" stroke="currentColor" stroke-width="1.4"/>
+              </svg>
+              Test Duplicate Op
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="monoToggleBtn" class="btn btn-sm" title="Toggle Monospace Font in Editor">
+              <span class="font-mono text-[11px]">Aa</span>
+              <span>Mono</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Conflict Resolution Panel (Single Editor) -->
+        <div id="singleConflictPanel" class="hidden shrink-0 max-h-[55vh] overflow-y-auto"></div>
+
+        <!-- Paper Sheet Editor Canvas -->
+        <div class="flex-1 overflow-y-auto px-4 sm:px-8 py-6 flex justify-center">
+          <div class="w-full max-w-[820px] bg-paper border border-main rounded-md p-6 sm:p-8 flex flex-col min-h-[420px]">
+            <textarea
+              id="singleEditorTextarea"
+              class="editor-area flex-1"
+              spellcheck="false"
+              placeholder="Write your notes here..."
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- Thin Bottom Status Bar -->
+        <footer class="h-8 bg-panel border-t border-main px-4 flex items-center justify-between text-[11px] ink-secondary font-mono shrink-0 gap-4">
+          <div class="flex items-center gap-4">
+            <span id="statLines">0 lines</span>
+            <span id="statWords">0 words</span>
+            <span id="statChars">0 chars</span>
+          </div>
+          <div class="flex items-center gap-4">
+            <span id="statVersions">base v1 · server v1</span>
+            <span id="statPending">pending: 0</span>
+            <span class="hidden sm:inline-flex items-center gap-1.5 ink-tertiary">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M3 4.5C3 3.4 5.2 2.5 8 2.5C10.8 2.5 13 3.4 13 4.5V11.5C13 12.6 10.8 13.5 8 13.5C5.2 13.5 3 12.6 3 11.5V4.5Z" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M3 8C3 9.1 5.2 10 8 10C10.8 10 13 9.1 13 8" stroke="currentColor" stroke-width="1.4"/>
+              </svg>
+              localStorage persisted
+            </span>
+          </div>
+        </footer>
+      </div>
+
+      <!-- Collapsible Right-Side Sync Inspector (340px) -->
+      <aside id="syncInspector" class="w-[340px] bg-panel border-l border-main flex flex-col shrink-0 min-h-0">
+        <!-- Inspector Header & Tabs -->
+        <div class="p-2 border-b border-main flex items-center gap-1 shrink-0">
+          <button data-tab="queue" class="inspector-tab flex-1 h-7 text-[11px] font-medium rounded bg-paper ink-primary border border-main">
+            Pending Queue <span id="tabQueueCount" class="font-mono text-[10px] ink-tertiary">(0)</span>
+          </button>
+          <button data-tab="server" class="inspector-tab flex-1 h-7 text-[11px] font-medium rounded ink-secondary border border-transparent hover:ink-primary">
+            Server Log
+          </button>
+          <button data-tab="conflicts" class="inspector-tab flex-1 h-7 text-[11px] font-medium rounded ink-secondary border border-transparent hover:ink-primary">
+            Conflicts <span id="tabConflictCount" class="font-mono text-[10px] ink-tertiary">(0)</span>
+          </button>
+        </div>
+
+        <!-- Inspector Scrollable Content -->
+        <div id="inspectorContent" class="flex-1 overflow-y-auto p-3 space-y-2 min-h-0"></div>
+
+        <!-- Inspector Footer Summary -->
+        <div class="p-2.5 border-t border-main bg-workspace flex items-center justify-between text-[11px] font-mono ink-secondary shrink-0">
+          <span id="inspectorServerVer">Server v1</span>
+          <span id="inspectorDedupCount">Deduplicated: 0</span>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ==================== 3. DUAL-CLIENT DEMO MODE (A & B) ==================== -->
+    <section id="dualClientView" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-workspace">
+
+      <!-- Shared Simulated Backend Server Bar -->
+      <div class="bg-panel border-b border-main px-4 py-2 shrink-0 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Server Metrics -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="flex items-center gap-1.5">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" class="ink-accent" aria-hidden="true">
+                <rect x="2" y="2.5" width="12" height="4.5" rx="1" stroke="currentColor" stroke-width="1.4"/>
+                <rect x="2" y="9" width="12" height="4.5" rx="1" stroke="currentColor" stroke-width="1.4"/>
+                <circle cx="4.5" cy="4.75" r="0.75" fill="currentColor"/>
+                <circle cx="4.5" cy="11.25" r="0.75" fill="currentColor"/>
+              </svg>
+              <span class="text-[12px] font-semibold">Central Server</span>
+            </div>
+            <span id="dualServerVer" class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-paper border border-main">v1</span>
+            <span id="dualAcceptedOps" class="font-mono text-[11px] ink-secondary">Accepted ops: 1</span>
+            <span id="dualDedupOps" class="font-mono text-[11px] ink-secondary">Deduplicated: 0</span>
+
+            <button id="toggleCanonicalBtn" class="btn btn-sm">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M2 8C3.5 5 5.5 3.5 8 3.5C10.5 3.5 12.5 5 14 8C12.5 11 10.5 12.5 8 12.5C5.5 12.5 3.5 11 2 8Z" stroke="currentColor" stroke-width="1.4"/>
+                <circle cx="8" cy="8" r="1.75" stroke="currentColor" stroke-width="1.4"/>
+              </svg>
+              View Server Canonical Document
+            </button>
+          </div>
+
+          <!-- One-Click Demo Presets -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="presetIndependentBtn" class="btn btn-sm btn-primary">Demo: Independent Offline Edits</button>
+            <button id="presetConflictBtn" class="btn btn-sm">Demo: Overlapping Conflict</button>
+            <button id="presetResetBtn" class="btn btn-sm">Reset Document</button>
+          </div>
+        </div>
+
+        <!-- Expandable Server Canonical Document Preview -->
+        <div id="canonicalPreviewBox" class="hidden bg-paper border border-main rounded p-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider ink-secondary">Server Canonical Document Snapshot</span>
+            <span id="canonicalVerLabel" class="font-mono text-[11px] ink-tertiary">serverVersion: 1</span>
+          </div>
+          <pre id="canonicalTextPre" class="font-mono text-[12px] leading-relaxed whitespace-pre-wrap break-words ink-primary max-h-36 overflow-y-auto"></pre>
+        </div>
+      </div>
+
+      <!-- Side-by-Side Panes: User A & User B -->
+      <div class="flex-1 grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-main)] min-h-0 overflow-hidden">
+
+        <!-- USER A PANE -->
+        <div class="flex flex-col min-h-0 bg-workspace">
+          <div class="h-11 bg-panel border-b border-main px-3 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded bg-paper border border-main flex items-center justify-center font-mono text-[10px] font-medium">UA</span>
+              <span class="text-[12px] font-semibold">User A</span>
+              <span class="font-mono text-[11px] ink-tertiary">(device-A)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-medium ink-secondary cursor-pointer">
+                <span id="dualConnLabelA">Online</span>
+                <button id="dualConnToggleA" type="button" class="switch" data-checked="true" aria-label="User A Online/Offline">
+                  <span class="switch-knob"></span>
+                </button>
+              </label>
+              <button id="dualSyncBtnA" class="btn btn-sm">Sync Now</button>
+            </div>
+          </div>
+
+          <!-- Status & Version Strip -->
+          <div class="px-3 py-1.5 bg-workspace border-b border-subtle flex items-center justify-between gap-2 shrink-0">
+            <div id="dualStatusTagA" class="status-tag status-synced">
+              <span class="status-dot"></span>
+              <span id="dualStatusTextA">All changes synced</span>
+            </div>
+            <div class="flex items-center gap-3 font-mono text-[11px] ink-secondary">
+              <span id="dualVerA">local v1</span>
+              <span id="dualPendingA">pending: 0</span>
+            </div>
+          </div>
+
+          <!-- Inline Conflict Card A -->
+          <div id="dualConflictA" class="hidden shrink-0 max-h-[50%] overflow-y-auto"></div>
+
+          <!-- Editor Sheet A -->
+          <div class="flex-1 p-4 overflow-y-auto">
+            <div class="h-full bg-paper border border-main rounded-md p-4 flex flex-col">
+              <textarea id="dualEditorA" class="editor-area flex-1" spellcheck="false"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- USER B PANE -->
+        <div class="flex flex-col min-h-0 bg-workspace">
+          <div class="h-11 bg-panel border-b border-main px-3 flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded bg-paper border border-main flex items-center justify-center font-mono text-[10px] font-medium">UB</span>
+              <span class="text-[12px] font-semibold">User B</span>
+              <span class="font-mono text-[11px] ink-tertiary">(device-B)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-medium ink-secondary cursor-pointer">
+                <span id="dualConnLabelB">Online</span>
+                <button id="dualConnToggleB" type="button" class="switch" data-checked="true" aria-label="User B Online/Offline">
+                  <span class="switch-knob"></span>
+                </button>
+              </label>
+              <button id="dualSyncBtnB" class="btn btn-sm">Sync Now</button>
+            </div>
+          </div>
+
+          <!-- Status & Version Strip -->
+          <div class="px-3 py-1.5 bg-workspace border-b border-subtle flex items-center justify-between gap-2 shrink-0">
+            <div id="dualStatusTagB" class="status-tag status-synced">
+              <span class="status-dot"></span>
+              <span id="dualStatusTextB">All changes synced</span>
+            </div>
+            <div class="flex items-center gap-3 font-mono text-[11px] ink-secondary">
+              <span id="dualVerB">local v1</span>
+              <span id="dualPendingB">pending: 0</span>
+            </div>
+          </div>
+
+          <!-- Inline Conflict Card B -->
+          <div id="dualConflictB" class="hidden shrink-0 max-h-[50%] overflow-y-auto"></div>
+
+          <!-- Editor Sheet B -->
+          <div class="flex-1 p-4 overflow-y-auto">
+            <div class="h-full bg-paper border border-main rounded-md p-4 flex flex-col">
+              <textarea id="dualEditorB" class="editor-area flex-1" spellcheck="false"></textarea>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== SHARE MODAL ==================== -->
+  <div id="shareModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-paper border border-strong rounded-md w-full max-w-md overflow-hidden">
+      <div class="px-4 py-3 bg-panel border-b border-main flex items-center justify-between">
+        <h2 class="text-[14px] font-semibold">Share Document</h2>
+        <button id="closeShareModalBtn" class="btn btn-sm px-1.5" aria-label="Close modal">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider ink-secondary mb-1.5">Share Code</label>
+          <div class="flex items-center gap-2">
+            <input id="shareCodeInput" type="text" readonly value="MESH-4829" class="flex-1 h-8 px-2.5 bg-workspace border border-main rounded font-mono text-[12px] ink-primary outline-none" />
+            <button id="copyCodeBtn" class="btn btn-sm">Copy Code</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold uppercase tracking-wider ink-secondary mb-1.5">Copyable Document Link</label>
+          <div class="flex items-center gap-2">
+            <input id="shareLinkInput" type="text" readonly value="https://offlinemesh.app/doc/doc-4829?code=MESH-4829" class="flex-1 h-8 px-2.5 bg-workspace border border-main rounded font-mono text-[12px] ink-primary outline-none" />
+            <button id="copyLinkBtn" class="btn btn-sm btn-primary">Copy Link</button>
+          </div>
+          <p id="copyFeedback" class="text-[11px] ink-accent mt-1 h-4 font-medium"></p>
+        </div>
+
+        <div class="border-t border-main pt-3 space-y-2">
+          <div class="text-[11px] font-semibold uppercase tracking-wider ink-secondary">Collaborators</div>
+          <div class="flex items-center justify-between text-[12px]">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded bg-panel border border-main flex items-center justify-center font-mono text-[10px] font-medium">UA</span>
+              <div>
+                <div class="font-medium">User A (You)</div>
+                <div class="font-mono text-[10px] ink-tertiary">device-A · Owner</div>
+              </div>
+            </div>
+            <span class="font-mono text-[11px] ink-secondary">Connected</span>
+          </div>
+          <div class="flex items-center justify-between text-[12px]">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded bg-panel border border-main flex items-center justify-center font-mono text-[10px] font-medium">UB</span>
+              <div>
+                <div class="font-medium">User B</div>
+                <div class="font-mono text-[10px] ink-tertiary">device-B · Editor</div>
+              </div>
+            </div>
+            <span class="font-mono text-[11px] ink-secondary">Member</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         1. CONSTANTS & INITIAL DOCUMENT
+      ===================================================================== */
+      const STORAGE_KEY = 'offlinemesh_peach_state_v1';
+
+      const INITIAL_DOC = [
+        'Project Sync Notes — OfflineMesh Architecture',
+        '',
+        '1. Offline Persistence: Every local keystroke is captured as an operation with a unique operationId and persisted to localStorage. Refreshing the browser while offline never drops pending changes.',
+        '',
+        '2. Deterministic Convergence: Independent edits to non-overlapping ranges merge cleanly regardless of whether User B or User A reconnects first. Same-position insertions tie-break deterministically by operationId.',
+        '',
+        '3. Explicit Conflict Recovery: Overlapping edits to the same range are never silently overwritten. Both versions are preserved and presented side-by-side for user confirmation.'
+      ].join('\n');
+
+      const STATUS_LABELS = {
+        synced:   'All changes synced',
+        syncing:  'Syncing changes...',
+        offline:  'Offline — changes saved locally',
+        conflict: 'Action required',
+        error:    'Sync failed — retry'
+      };
+
+      /* =====================================================================
+         2. UTILITIES & 3-WAY RANGE DIFF / MERGE ENGINE
+      ===================================================================== */
+      function genId(prefix) {
+        return `${prefix}-${Math.random().toString(16).slice(2, 8)}`;
+      }
+
+      function nowTime() {
+        return new Date().toTimeString().slice(0, 8);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      /**
+       * Computes minimal prefix/suffix range diff between base and next.
+       */
+      function computeRangeDiff(base, next) {
+        if (base === next) {
+          return { changed: false, start: 0, end: 0, deleted: '', inserted: '', type: 'noop' };
+        }
+        let start = 0;
+        const minLen = Math.min(base.length, next.length);
+        while (start < minLen && base[start] === next[start]) start++;
+
+        let endBase = base.length;
+        let endNext = next.length;
+        while (endBase > start && endNext > start && base[endBase - 1] === next[endNext - 1]) {
+          endBase--;
+          endNext--;
+        }
+
+        const deleted = base.slice(start, endBase);
+        const inserted = next.slice(start, endNext);
+        let type = 'replace';
+        if (deleted.length === 0 && inserted.length > 0) type = 'insert';
+        else if (deleted.length > 0 && inserted.length === 0) type = 'delete';
+
+        return { changed: true, start, end: endBase, deleted, inserted, type };
+      }
+
+      /**
+       * 3-Way Deterministic Merge Engine:
+       * - Non-overlapping ranges merge cleanly in any reconnect order.
+       * - Same-position pure insertions tie-break deterministically by operationId.
+       * - Overlapping edits return { status: 'conflict' } preserving both versions.
+       */
+      function threeWayMerge(baseText, serverText, localText, serverOpId, localOpId) {
+        if (localText === serverText) return { status: 'merged', text: serverText };
+        if (localText === baseText) return { status: 'merged', text: serverText };
+        if (serverText === baseText) return { status: 'merged', text: localText };
+
+        const sDiff = computeRangeDiff(baseText, serverText);
+        const lDiff = computeRangeDiff(baseText, localText);
+
+        // Same-position pure insertions: deterministic tie-break by operationId
+        if (
+          sDiff.type === 'insert' &&
+          lDiff.type === 'insert' &&
+          sDiff.start === lDiff.start &&
+          sDiff.end === lDiff.end
+        ) {
+          const pos = sDiff.start;
+          const first = String(localOpId) < String(serverOpId) ? lDiff.inserted : sDiff.inserted;
+          const second = String(localOpId) < String(serverOpId) ? sDiff.inserted : lDiff.inserted;
+          const merged = baseText.slice(0, pos) + first + second + baseText.slice(pos);
+          return { status: 'merged', text: merged };
+        }
+
+        // Local edit strictly before Server edit
+        if (lDiff.end <= sDiff.start) {
+          const merged =
+            baseText.slice(0, lDiff.start) +
+            lDiff.inserted +
+            baseText.slice(lDiff.end, sDiff.start) +
+            sDiff.inserted +
+            baseText.slice(sDiff.end);
+          return { status: 'merged', text: merged };
+        }
+
+        // Server edit strictly before Local edit
+        if (sDiff.end <= lDiff.start) {
+          const merged =
+            baseText.slice(0, sDiff.start) +
+            sDiff.inserted +
+            baseText.slice(sDiff.end, lDiff.start) +
+            lDiff.inserted +
+            baseText.slice(lDiff.end);
+          return { status: 'merged', text: merged };
+        }
+
+        // Overlapping edits -> explicit conflict
+        return {
+          status: 'conflict',
+          range: `${Math.min(lDiff.start, sDiff.start)}..${Math.max(lDiff.end, sDiff.end)}`,
+          serverText,
+          localText
+        };
+      }
+
+      /* =====================================================================
+         3. STATE MANAGEMENT & LOCALSTORAGE PERSISTENCE
+      ===================================================================== */
+      function createInitialState() {
+        return {
+          theme: 'light',
+          viewMode: 'single', // 'single' | 'dual'
+          inspectorOpen: true,
+          inspectorTab: 'queue', // 'queue' | 'server' | 'conflicts'
+          editorMono: false,
+          canonicalOpen: false,
+          docTitle: 'Project Sync Notes',
+          server: {
+            version: 1,
+            text: INITIAL_DOC,
+            failureMode: false,
+            lastOpId: 'op-init01',
+            acceptedOpIds: ['op-init01'],
+            dedupCount: 0,
+            log: [
+              {
+                operationId: 'op-init01',
+                serverVersion: 1,
+                userId: 'User A',
+                deviceId: 'device-A',
+                type: 'insert',
+                position: 0,
+                text: 'Initial document snapshot',
+                status: 'accepted',
+                timestamp: nowTime()
+              }
+            ]
+          },
+          clients: {
+            A: {
+              id: 'A',
+              user: 'User A',
+              deviceId: 'device-A',
+              online: true,
+              baseVersion: 1,
+              baseText: INITIAL_DOC,
+              currentText: INITIAL_DOC,
+              status: 'synced',
+              pendingOps: [],
+              acknowledgedOps: [],
+              activeConflict: null
+            },
+            B: {
+              id: 'B',
+              user: 'User B',
+              deviceId: 'device-B',
+              online: true,
+              baseVersion: 1,
+              baseText: INITIAL_DOC,
+              currentText: INITIAL_DOC,
+              status: 'synced',
+              pendingOps: [],
+              acknowledgedOps: [],
+              activeConflict: null
+            }
+          },
+          conflictHistory: []
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createInitialState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.server || !parsed.clients || !parsed.clients.A) {
+            return createInitialState();
+          }
+          return parsed;
+        } catch (err) {
+          return createInitialState();
+        }
+      }
+
+      let state = loadState();
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {}
+      }
+
+      /* =====================================================================
+         4. SYNC ENGINE
+      ===================================================================== */
+      const syncTimers = { A: null, B: null };
+
+      function recordLocalEdit(clientId, nextText) {
+        const client = state.clients[clientId];
+        if (client.activeConflict) return;
+
+        const diff = computeRangeDiff(client.currentText, nextText);
+        if (!diff.changed) return;
+
+        client.currentText = nextText;
+
+        const rawSnippet = diff.inserted || diff.deleted;
+        const snippet = rawSnippet.replace(/\n/g, ' ').slice(0, 42) + (rawSnippet.length > 42 ? '...' : '');
+
+        const op = {
+          operationId: genId('op'),
+          baseVersion: client.baseVersion,
+          userId: client.user,
+          deviceId: client.deviceId,
+          type: diff.type,
+          position: diff.start,
+          text: snippet || '(whitespace)',
+          syncStatus: 'pending',
+          timestamp: nowTime()
+        };
+
+        client.pendingOps.push(op);
+
+        if (!client.online) {
+          client.status = 'offline';
+          saveState();
+          renderAll();
+        } else {
+          client.status = 'syncing';
+          saveState();
+          renderAll();
+          clearTimeout(syncTimers[clientId]);
+          syncTimers[clientId] = setTimeout(() => syncClient(clientId), 280);
+        }
+      }
+
+      function syncClient(clientId) {
+        const client = state.clients[clientId];
+        if (!client.online) {
+          client.status = 'offline';
+          saveState();
+          renderAll();
+          return;
+        }
+        if (client.activeConflict) {
+          client.status = 'conflict';
+          saveState();
+          renderAll();
+          return;
+        }
+
+        client.status = 'syncing';
+        renderAll();
+
+        setTimeout(() => {
+          if (state.server.failureMode) {
+            client.status = 'error';
+            saveState();
+            renderAll();
+            return;
+          }
+
+          // Deduplication check
+          const freshOps = [];
+          client.pendingOps.forEach((op) => {
+            if (state.server.acceptedOpIds.includes(op.operationId)) {
+              state.server.dedupCount += 1;
+              state.server.log.unshift({
+                operationId: op.operationId,
+                serverVersion: state.server.version,
+                userId: client.user,
+                deviceId: client.deviceId,
+                type: op.type,
+                position: op.position,
+                text: 'Duplicate operationId safely ignored',
+                status: 'deduplicated',
+                timestamp: nowTime()
+              });
+            } else {
+              freshOps.push(op);
+            }
+          });
+
+          const localOpId = freshOps.length ? freshOps[freshOps.length - 1].operationId : genId('op');
+          const mergeRes = threeWayMerge(
+            client.baseText,
+            state.server.text,
+            client.currentText,
+            state.server.lastOpId,
+            localOpId
+          );
+
+          if (mergeRes.status === 'conflict') {
+            client.status = 'conflict';
+            client.activeConflict = {
+              conflictId: genId('conf'),
+              range: mergeRes.range,
+              serverVersion: state.server.version,
+              serverAuthor: clientId === 'A' ? 'User B · device-B' : 'User A · device-A',
+              localAuthor: `${client.user} · ${client.deviceId}`,
+              serverText: mergeRes.serverText,
+              localText: mergeRes.localText,
+              choice: 'server',
+              combinedText: `${mergeRes.serverText}\n\n--- Local Edit ---\n\n${mergeRes.localText}`
+            };
+            saveState();
+            renderAll();
+            return;
+          }
+
+          // Apply merged text to server if changed
+          if (mergeRes.text !== state.server.text) {
+            state.server.version += 1;
+            state.server.text = mergeRes.text;
+            state.server.lastOpId = localOpId;
+
+            const lastOp = freshOps[freshOps.length - 1];
+            state.server.log.unshift({
+              operationId: localOpId,
+              serverVersion: state.server.version,
+              userId: client.user,
+              deviceId: client.deviceId,
+              type: lastOp ? lastOp.type : 'replace',
+              position: lastOp ? lastOp.position : 0,
+              text: lastOp ? lastOp.text : 'Merged local changes',
+              status: 'accepted',
+              timestamp: nowTime()
+            });
+          }
+
+          // Acknowledge all pending ops
+          client.pendingOps.forEach((op) => {
+            if (!state.server.acceptedOpIds.includes(op.operationId)) {
+              state.server.acceptedOpIds.push(op.operationId);
+            }
+            op.syncStatus = 'acknowledged';
+            client.acknowledgedOps.unshift(op);
+          });
+          client.acknowledgedOps = client.acknowledgedOps.slice(0, 25);
+          client.pendingOps = [];
+
+          client.baseText = state.server.text;
+          client.currentText = state.server.text;
+          client.baseVersion = state.server.version;
+          client.status = 'synced';
+
+          // Broadcast to the other client if online and clean
+          const otherId = clientId === 'A' ? 'B' : 'A';
+          const other = state.clients[otherId];
+          if (other.online && !other.activeConflict && other.pendingOps.length === 0) {
+            other.baseText = state.server.text;
+            other.currentText = state.server.text;
+            other.baseVersion = state.server.version;
+            other.status = 'synced';
+          }
+
+          saveState();
+          renderAll();
+        }, 260);
+      }
+
+      function confirmConflictResolution(clientId) {
+        const client = state.clients[clientId];
+        const c = client.activeConflict;
+        if (!c) return;
+
+        let finalText = c.serverText;
+        let preservedText = c.localText;
+        let preservedFrom = `${c.localAuthor} (Local pending)`;
+        let resolutionLabel = 'Kept Server Version';
+
+        if (c.choice === 'local') {
+          finalText = c.localText;
+          preservedText = c.serverText;
+          preservedFrom = `${c.serverAuthor} (Server v${c.serverVersion})`;
+          resolutionLabel = 'Kept My Local Version';
+        } else if (c.choice === 'combine') {
+          finalText = c.combinedText;
+          preservedText = c.localText;
+          preservedFrom = `${c.localAuthor} (Pre-merge Local)`;
+          resolutionLabel = 'Combined Manually';
+        }
+
+        state.server.version += 1;
+        state.server.text = finalText;
+        const opId = genId('op-res');
+        state.server.lastOpId = opId;
+        state.server.acceptedOpIds.push(opId);
+
+        state.server.log.unshift({
+          operationId: opId,
+          serverVersion: state.server.version,
+          userId: client.user,
+          deviceId: client.deviceId,
+          type: 'resolve',
+          position: 0,
+          text: `${resolutionLabel} (${c.conflictId})`,
+          status: 'accepted',
+          timestamp: nowTime()
+        });
+
+        state.conflictHistory.unshift({
+          conflictId: c.conflictId,
+          resolvedAt: nowTime(),
+          resolution: resolutionLabel,
+          preservedFrom,
+          preservedText,
+          serverVersion: state.server.version
+        });
+
+        client.pendingOps.forEach((op) => {
+          op.syncStatus = 'acknowledged';
+          client.acknowledgedOps.unshift(op);
+        });
+        client.pendingOps = [];
+        client.activeConflict = null;
+        client.baseText = finalText;
+        client.currentText = finalText;
+        client.baseVersion = state.server.version;
+        client.status = client.online ? 'synced' : 'offline';
+
+        // Broadcast resolved state to other client if online & idle
+        const otherId = clientId === 'A' ? 'B' : 'A';
+        const other = state.clients[otherId];
+        if (other.online && !other.activeConflict && other.pendingOps.length === 0) {
+          other.baseText = finalText;
+          other.currentText = finalText;
+          other.baseVersion = state.server.version;
+          other.status = 'synced';
+        }
+
+        saveState();
+        renderAll();
+      }
+
+      /* =====================================================================
+         5. SIMULATION & PRESET ACTIONS
+      ===================================================================== */
+      function injectRemoteNonConflicting() {
+        const addition = `\n\n[User B · ${nowTime()}] Remote note: Verified idempotent operation replay and convergence.`;
+        state.server.version += 1;
+        state.server.text += addition;
+        const opId = genId('op-rem');
+        state.server.lastOpId = opId;
+        state.server.acceptedOpIds.push(opId);
+        state.server.log.unshift({
+          operationId: opId,
+          serverVersion: state.server.version,
+          userId: 'User B',
+          deviceId: 'device-B',
+          type: 'insert',
+          position: state.server.text.length - addition.length,
+          text: 'Appended remote note at end of document',
+          status: 'accepted',
+          timestamp: nowTime()
+        });
+
+        state.clients.B.baseText = state.server.text;
+        state.clients.B.currentText = state.server.text;
+        state.clients.B.baseVersion = state.server.version;
+
+        if (state.clients.A.online) {
+          syncClient('A');
+        } else {
+          saveState();
+          renderAll();
+        }
+      }
+
+      function injectOverlappingConflict() {
+        const sLines = state.server.text.split('\n');
+        sLines[0] = `Project Sync Notes — Revised by User B (${nowTime()})`;
+        state.server.version += 1;
+        state.server.text = sLines.join('\n');
+        const opId = genId('op-rem');
+        state.server.lastOpId = opId;
+        state.server.acceptedOpIds.push(opId);
+        state.server.log.unshift({
+          operationId: opId,
+          serverVersion: state.server.version,
+          userId: 'User B',
+          deviceId: 'device-B',
+          type: 'replace',
+          position: 0,
+          text: 'Updated document header line remotely',
+          status: 'accepted',
+          timestamp: nowTime()
+        });
+
+        // If User A hasn't modified line 0 locally, create a conflicting local edit on line 0
+        const aLines = state.clients.A.currentText.split('\n');
+        if (aLines[0] === state.clients.A.baseText.split('\n')[0]) {
+          aLines[0] = `Project Sync Notes — Local Offline Draft (User A)`;
+          state.clients.A.currentText = aLines.join('\n');
+          state.clients.A.pendingOps.push({
+            operationId: genId('op'),
+            baseVersion: state.clients.A.baseVersion,
+            userId: 'User A',
+            deviceId: 'device-A',
+            type: 'replace',
+            position: 0,
+            text: 'Updated document header line locally',
+            syncStatus: 'pending',
+            timestamp: nowTime()
+          });
+        }
+
+        if (state.clients.A.online) {
+          syncClient('A');
+        } else {
+          state.clients.A.status = 'offline';
+          saveState();
+          renderAll();
+        }
+      }
+
+      function testDuplicateOp() {
+        const lastAck = state.clients.A.acknowledgedOps[0];
+        const dupId = lastAck ? lastAck.operationId : state.server.acceptedOpIds[0];
+
+        state.clients.A.pendingOps.push({
+          operationId: dupId,
+          baseVersion: state.clients.A.baseVersion,
+          userId: 'User A',
+          deviceId: 'device-A',
+          type: 'insert',
+          position: 0,
+          text: `Re-submitted duplicate (${dupId})`,
+          syncStatus: 'pending',
+          timestamp: nowTime()
+        });
+
+        state.inspectorTab = 'server';
+        state.inspectorOpen = true;
+
+        if (state.clients.A.online) {
+          syncClient('A');
+        } else {
+          saveState();
+          renderAll();
+        }
+      }
+
+      function runPresetIndependent() {
+        resetDocument();
+        state.clients.A.online = false;
+        state.clients.B.online = false;
+        state.clients.A.status = 'offline';
+        state.clients.B.status = 'offline';
+
+        recordLocalEdit('A', `[User A Offline Paragraph] Added at the top while disconnected.\n\n` + state.clients.A.currentText);
+        recordLocalEdit('B', state.clients.B.currentText + `\n\n[User B Offline Paragraph] Added at the bottom while disconnected.`);
+
+        saveState();
+        renderAll();
+      }
+
+      function runPresetConflict() {
+        resetDocument();
+        state.clients.A.online = false;
+        state.clients.B.online = false;
+        state.clients.A.status = 'offline';
+        state.clients.B.status = 'offline';
+
+        const linesA = state.clients.A.currentText.split('\n');
+        linesA[0] = 'Project Sync Notes — User A Offline Headline';
+        recordLocalEdit('A', linesA.join('\n'));
+
+        const linesB = state.clients.B.currentText.split('\n');
+        linesB[0] = 'Project Sync Notes — User B Offline Headline';
+        recordLocalEdit('B', linesB.join('\n'));
+
+        // Reconnect B first, then A to immediately trigger Conflict Resolution
+        state.clients.B.online = true;
+        syncClient('B');
+        setTimeout(() => {
+          state.clients.A.online = true;
+          syncClient('A');
+        }, 380);
+      }
+
+      function resetDocument() {
+        const fresh = createInitialState();
+        fresh.theme = state.theme;
+        fresh.viewMode = state.viewMode;
+        fresh.inspectorOpen = state.inspectorOpen;
+        fresh.inspectorTab = state.inspectorTab;
+        fresh.editorMono = state.editorMono;
+        state = fresh;
+        saveState();
+        renderAll();
+      }
+
+      /* =====================================================================
+         6. RENDERING
+      ===================================================================== */
+      function setStatusTag(el, labelEl, status) {
+        el.className = `status-tag status-${status}`;
+        labelEl.textContent = STATUS_LABELS[status] || STATUS_LABELS.synced;
+      }
+
+      function renderConflictHtml(clientId) {
+        const c = state.clients[clientId].activeConflict;
+        if (!c) return '';
+        return `
+          <div class="conflict-banner p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="color: var(--st-conflict-dot);" class="shrink-0">
+                  <path d="M8 2L14 13H2L8 2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                  <path d="M8 6.5V9.5M8 11.3V11.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+                <span class="text-[13px] font-semibold" style="color: var(--st-conflict-text);">Overlapping Edit Conflict — Action Required</span>
+                <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-paper border border-main ink-secondary">${escapeHtml(c.conflictId)}</span>
+              </div>
+              <span class="font-mono text-[11px] ink-secondary">Range: chars ${escapeHtml(c.range)}</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div class="bg-paper border border-main rounded p-2.5 flex flex-col">
+                <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-subtle">
+                  <span class="text-[11px] font-semibold">Server Version · ${escapeHtml(c.serverAuthor)}</span>
+                  <span class="font-mono text-[10px] ink-tertiary">v${c.serverVersion}</span>
+                </div>
+                <pre class="font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words ink-primary max-h-36 overflow-y-auto">${escapeHtml(c.serverText)}</pre>
+              </div>
+
+              <div class="bg-paper border border-main rounded p-2.5 flex flex-col">
+                <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-subtle">
+                  <span class="text-[11px] font-semibold">Your Local Version · ${escapeHtml(c.localAuthor)}</span>
+                  <span class="font-mono text-[10px] ink-tertiary">Pending</span>
+                </div>
+                <pre class="font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words ink-primary max-h-36 overflow-y-auto">${escapeHtml(c.localText)}</pre>
+              </div>
+            </div>
+
+            <div class="bg-paper border border-main rounded p-3 space-y-2.5">
+              <div class="flex flex-wrap items-center gap-4 text-[12px]">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="radio" name="resChoice_${clientId}" value="server" ${c.choice === 'server' ? 'checked' : ''} />
+                  <span>Keep Server Version</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="radio" name="resChoice_${clientId}" value="local" ${c.choice === 'local' ? 'checked' : ''} />
+                  <span>Keep My Local Version</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="radio" name="resChoice_${clientId}" value="combine" ${c.choice === 'combine' ? 'checked' : ''} />
+                  <span>Combine Manually</span>
+                </label>
+              </div>
+
+              <div id="combineWrap_${clientId}" class="${c.choice === 'combine' ? '' : 'hidden'}">
+                <textarea id="combineText_${clientId}" rows="5" class="merge-area">${escapeHtml(c.combinedText)}</textarea>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span class="text-[11px] ink-secondary">Unselected version will be archived in Conflict History for recovery.</span>
+                <button id="applyResBtn_${clientId}" class="btn btn-primary">Confirm &amp; Apply Resolution</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function bindConflictEvents(clientId, container) {
+        const c = state.clients[clientId].activeConflict;
+        if (!c) return;
+
+        container.querySelectorAll(`input[name="resChoice_${clientId}"]`).forEach((radio) => {
+          radio.addEventListener('change', (e) => {
+            c.choice = e.target.value;
+            const wrap = container.querySelector(`#combineWrap_${clientId}`);
+            if (wrap) wrap.classList.toggle('hidden', c.choice !== 'combine');
+          });
+        });
+
+        const ta = container.querySelector(`#combineText_${clientId}`);
+        if (ta) {
+          ta.addEventListener('input', (e) => { c.combinedText = e.target.value; });
+        }
+
+        const btn = container.querySelector(`#applyResBtn_${clientId}`);
+        if (btn) {
+          btn.addEventListener('click', () => confirmConflictResolution(clientId));
+        }
+      }
+
+      function renderInspector() {
+        const clientA = state.clients.A;
+        document.getElementById('tabQueueCount').textContent = `(${clientA.pendingOps.length})`;
+        document.getElementById('tabConflictCount').textContent = `(${state.conflictHistory.length})`;
+        document.getElementById('inspectorServerVer').textContent = `Server v${state.server.version}`;
+        document.getElementById('inspectorDedupCount').textContent = `Deduplicated: ${state.server.dedupCount}`;
+
+        document.querySelectorAll('.inspector-tab').forEach((btn) => {
+          const active = btn.dataset.tab === state.inspectorTab;
+          btn.classList.toggle('bg-paper', active);
+          btn.classList.toggle('ink-primary', active);
+          btn.classList.toggle('border-main', active);
+          btn.classList.toggle('ink-secondary', !active);
+          btn.classList.toggle('border-transparent', !active);
+        });
+
+        const el = document.getElementById('inspectorContent');
+
+        if (state.inspectorTab === 'queue') {
+          const ops = [...clientA.pendingOps.slice().reverse(), ...clientA.acknowledgedOps];
+          if (!ops.length) {
+            el.innerHTML = `<div class="text-[12px] ink-tertiary text-center py-6">No local operations queued.</div>`;
+            return;
+          }
+          el.innerHTML = ops.map((op) => `
+            <div class="p-2.5 rounded bg-paper border border-main space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] font-medium ink-primary">${escapeHtml(op.operationId)}</span>
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded border ${op.syncStatus === 'pending' ? 'status-syncing' : 'status-synced'}">
+                  ${escapeHtml(op.syncStatus)}
+                </span>
+              </div>
+              <div class="flex items-center justify-between font-mono text-[10px] ink-secondary">
+                <span>${escapeHtml(op.type)} · pos ${op.position}</span>
+                <span>base v${op.baseVersion}</span>
+              </div>
+              <div class="font-mono text-[11px] ink-primary truncate" title="${escapeHtml(op.text)}">"${escapeHtml(op.text)}"</div>
+            </div>
+          `).join('');
+        } else if (state.inspectorTab === 'server') {
+          el.innerHTML = state.server.log.map((entry) => `
+            <div class="p-2.5 rounded bg-paper border border-main space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] font-medium ink-primary">v${entry.serverVersion} · ${escapeHtml(entry.operationId)}</span>
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded border ${entry.status === 'deduplicated' ? 'status-offline' : 'status-synced'}">
+                  ${escapeHtml(entry.status)}
+                </span>
+              </div>
+              <div class="flex items-center justify-between text-[11px] ink-secondary">
+                <span>${escapeHtml(entry.userId)} (${escapeHtml(entry.deviceId)})</span>
+                <span class="font-mono text-[10px] ink-tertiary">${escapeHtml(entry.timestamp)}</span>
+              </div>
+              <div class="font-mono text-[11px] ink-primary truncate">${escapeHtml(entry.text)}</div>
+            </div>
+          `).join('');
+        } else if (state.inspectorTab === 'conflicts') {
+          if (!state.conflictHistory.length) {
+            el.innerHTML = `<div class="text-[12px] ink-tertiary text-center py-6">No archived conflicts yet.</div>`;
+            return;
+          }
+          el.innerHTML = state.conflictHistory.map((item, idx) => `
+            <div class="p-2.5 rounded bg-paper border border-main space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-[11px] font-medium ink-primary">${escapeHtml(item.conflictId)}</span>
+                <span class="font-mono text-[10px] ink-tertiary">v${item.serverVersion} · ${escapeHtml(item.resolvedAt)}</span>
+              </div>
+              <div class="text-[11px] font-medium ink-secondary">${escapeHtml(item.resolution)}</div>
+              <div class="font-mono text-[10px] ink-tertiary">Preserved: ${escapeHtml(item.preservedFrom)}</div>
+              <pre class="font-mono text-[10px] p-2 rounded bg-workspace border border-subtle max-h-20 overflow-y-auto whitespace-pre-wrap ink-primary">${escapeHtml(item.preservedText)}</pre>
+              <button data-restore-idx="${idx}" class="restore-btn btn btn-sm w-full">Restore Version</button>
+            </div>
+          `).join('');
+
+          el.querySelectorAll('.restore-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const item = state.conflictHistory[Number(btn.dataset.restoreIdx)];
+              if (item) recordLocalEdit('A', item.preservedText);
+            });
+          });
+        }
+      }
+
+      function renderAll() {
+        // Theme
+        document.documentElement.setAttribute('data-theme', state.theme);
+        document.getElementById('iconSun').classList.toggle('hidden', state.theme !== 'dark');
+        document.getElementById('iconMoon').classList.toggle('hidden', state.theme === 'dark');
+
+        // Title
+        const titleEl = document.getElementById('docTitleInput');
+        if (titleEl.value !== state.docTitle) titleEl.value = state.docTitle;
+
+        // Mode Switch
+        const isSingle = state.viewMode === 'single';
+        document.getElementById('singleEditorView').classList.toggle('hidden', !isSingle);
+        document.getElementById('dualClientView').classList.toggle('hidden', isSingle);
+        document.getElementById('globalStatusWrap').classList.toggle('hidden', !isSingle);
+        document.getElementById('inspectorToggleBtn').classList.toggle('hidden', !isSingle);
+
+        document.getElementById('modeSingleBtn').className = isSingle
+          ? 'px-2.5 py-1 text-[12px] font-medium rounded-sm bg-paper ink-primary border border-main'
+          : 'px-2.5 py-1 text-[12px] font-medium rounded-sm ink-secondary border border-transparent hover:ink-primary';
+        document.getElementById('modeDualBtn').className = !isSingle
+          ? 'px-2.5 py-1 text-[12px] font-medium rounded-sm bg-paper ink-primary border border-main'
+          : 'px-2.5 py-1 text-[12px] font-medium rounded-sm ink-secondary border border-transparent hover:ink-primary';
+
+        // Single Editor
+        const clientA = state.clients.A;
+        setStatusTag(
+          document.getElementById('globalStatusTag'),
+          document.getElementById('globalStatusLabel'),
+          clientA.status
+        );
+        document.getElementById('globalRetryBtn').classList.toggle('hidden', clientA.status !== 'error');
+
+        const offlineBtn = document.getElementById('simOfflineBtn');
+        document.getElementById('simOfflineBtnLabel').textContent = clientA.online ? 'Go Offline' : 'Reconnect';
+        offlineBtn.classList.toggle('btn-active', !clientA.online);
+
+        document.getElementById('simServerFailToggle').setAttribute('data-checked', String(state.server.failureMode));
+        document.getElementById('monoToggleBtn').classList.toggle('btn-active', state.editorMono);
+
+        const singleTa = document.getElementById('singleEditorTextarea');
+        singleTa.classList.toggle('is-mono', state.editorMono);
+        if (singleTa.value !== clientA.currentText) singleTa.value = clientA.currentText;
+        singleTa.disabled = Boolean(clientA.activeConflict);
+
+        const text = clientA.currentText;
+        const lines = text.split('\n').length;
+        const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+        document.getElementById('statLines').textContent = `${lines} lines`;
+        document.getElementById('statWords').textContent = `${words} words`;
+        document.getElementById('statChars').textContent = `${text.length} chars`;
+        document.getElementById('statVersions').textContent = `base v${clientA.baseVersion} · server v${state.server.version}`;
+        document.getElementById('statPending').textContent = `pending: ${clientA.pendingOps.length}`;
+
+        // Single Conflict Panel
+        const singleConf = document.getElementById('singleConflictPanel');
+        if (clientA.activeConflict) {
+          singleConf.classList.remove('hidden');
+          singleConf.innerHTML = renderConflictHtml('A');
+          bindConflictEvents('A', singleConf);
+        } else {
+          singleConf.classList.add('hidden');
+          singleConf.innerHTML = '';
+        }
+
+        // Inspector
+        document.getElementById('syncInspector').classList.toggle('hidden', !state.inspectorOpen);
+        renderInspector();
+
+        // Dual Client View
+        document.getElementById('dualServerVer').textContent = `v${state.server.version}`;
+        document.getElementById('dualAcceptedOps').textContent = `Accepted ops: ${state.server.acceptedOpIds.length}`;
+        document.getElementById('dualDedupOps').textContent = `Deduplicated: ${state.server.dedupCount}`;
+        document.getElementById('canonicalPreviewBox').classList.toggle('hidden', !state.canonicalOpen);
+        document.getElementById('canonicalVerLabel').textContent = `serverVersion: ${state.server.version}`;
+        document.getElementById('canonicalTextPre').textContent = state.server.text;
+
+        ['A', 'B'].forEach((id) => {
+          const c = state.clients[id];
+          document.getElementById(`dualConnLabel${id}`).textContent = c.online ? 'Online' : 'Offline';
+          document.getElementById(`dualConnToggle${id}`).setAttribute('data-checked', String(c.online));
+          document.getElementById(`dualSyncBtn${id}`).textContent = c.status === 'error' ? 'Retry' : 'Sync Now';
+
+          setStatusTag(
+            document.getElementById(`dualStatusTag${id}`),
+            document.getElementById(`dualStatusText${id}`),
+            c.status
+          );
+          document.getElementById(`dualVer${id}`).textContent = `local v${c.baseVersion}`;
+          document.getElementById(`dualPending${id}`).textContent = `pending: ${c.pendingOps.length}`;
+
+          const ta = document.getElementById(`dualEditor${id}`);
+          ta.classList.toggle('is-mono', state.editorMono);
+          if (ta.value !== c.currentText) ta.value = c.currentText;
+          ta.disabled = Boolean(c.activeConflict);
+
+          const confEl = document.getElementById(`dualConflict${id}`);
+          if (c.activeConflict) {
+            confEl.classList.remove('hidden');
+            confEl.innerHTML = renderConflictHtml(id);
+            bindConflictEvents(id, confEl);
+          } else {
+            confEl.classList.add('hidden');
+            confEl.innerHTML = '';
+          }
+        });
+      }
+
+      /* =====================================================================
+         7. EVENT LISTENERS
+      ===================================================================== */
+      document.getElementById('docTitleInput').addEventListener('input', (e) => {
+        state.docTitle = e.target.value;
+        saveState();
+      });
+
+      document.getElementById('modeSingleBtn').addEventListener('click', () => {
+        state.viewMode = 'single';
+        saveState();
+        renderAll();
+      });
+      document.getElementById('modeDualBtn').addEventListener('click', () => {
+        state.viewMode = 'dual';
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        state.theme = state.theme === 'light' ? 'dark' : 'light';
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('inspectorToggleBtn').addEventListener('click', () => {
+        state.inspectorOpen = !state.inspectorOpen;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('monoToggleBtn').addEventListener('click', () => {
+        state.editorMono = !state.editorMono;
+        saveState();
+        renderAll();
+      });
+
+      document.querySelectorAll('.inspector-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.inspectorTab = btn.dataset.tab;
+          saveState();
+          renderInspector();
+        });
+      });
+
+      document.getElementById('singleEditorTextarea').addEventListener('input', (e) => {
+        recordLocalEdit('A', e.target.value);
+      });
+
+      document.getElementById('globalRetryBtn').addEventListener('click', () => syncClient('A'));
+
+      document.getElementById('simOfflineBtn').addEventListener('click', () => {
+        state.clients.A.online = !state.clients.A.online;
+        if (state.clients.A.online) {
+          syncClient('A');
+        } else {
+          state.clients.A.status = 'offline';
+          saveState();
+          renderAll();
+        }
+      });
+
+      document.getElementById('simServerFailToggle').addEventListener('click', () => {
+        state.server.failureMode = !state.server.failureMode;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('simRemoteSafeBtn').addEventListener('click', injectRemoteNonConflicting);
+      document.getElementById('simRemoteConflictBtn').addEventListener('click', injectOverlappingConflict);
+      document.getElementById('simDupOpBtn').addEventListener('click', testDuplicateOp);
+
+      // Dual-Client Events
+      document.getElementById('toggleCanonicalBtn').addEventListener('click', () => {
+        state.canonicalOpen = !state.canonicalOpen;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('presetIndependentBtn').addEventListener('click', runPresetIndependent);
+      document.getElementById('presetConflictBtn').addEventListener('click', runPresetConflict);
+      document.getElementById('presetResetBtn').addEventListener('click', resetDocument);
+
+      ['A', 'B'].forEach((id) => {
+        document.getElementById(`dualEditor${id}`).addEventListener('input', (e) => {
+          recordLocalEdit(id, e.target.value);
+        });
+        document.getElementById(`dualConnToggle${id}`).addEventListener('click', () => {
+          const c = state.clients[id];
+          c.online = !c.online;
+          if (c.online) {
+            syncClient(id);
+          } else {
+            c.status = 'offline';
+            saveState();
+            renderAll();
+          }
+        });
+        document.getElementById(`dualSyncBtn${id}`).addEventListener('click', () => syncClient(id));
+      });
+
+      // Share Modal & Clipboard
+      const shareModal = document.getElementById('shareModal');
+      document.getElementById('shareBtn').addEventListener('click', () => {
+        document.getElementById('copyFeedback').textContent = '';
+        shareModal.classList.remove('hidden');
+      });
+      document.getElementById('closeShareModalBtn').addEventListener('click', () => {
+        shareModal.classList.add('hidden');
+      });
+      shareModal.addEventListener('click', (e) => {
+        if (e.target === shareModal) shareModal.classList.add('hidden');
+      });
+
+      function copyField(inputId, msg) {
+        const input = document.getElementById(inputId);
+        input.select();
+        input.setSelectionRange(0, 99999);
+        try {
+          document.execCommand('copy');
+          document.getElementById('copyFeedback').textContent = msg;
+        } catch (err) {
+          document.getElementById('copyFeedback').textContent = 'Select text and copy manually.';
+        }
+      }
+
+      document.getElementById('copyCodeBtn').addEventListener('click', () => copyField('shareCodeInput', 'Share code copied.'));
+      document.getElementById('copyLinkBtn').addEventListener('click', () => copyField('shareLinkInput', 'Document link copied.'));
+
+      // Initial render
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
