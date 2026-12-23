@@ -1,9 +1,10 @@
-export interface DemoDocument {
+export interface LocalDocument {
   id: string
   title: string
-  excerpt: string
-  modified: string
-  modifiedDetail: string
-  author: string
+  content: string
+  createdAt: string
+  updatedAt: string
   color: string
 }
+
+export type SaveStatus = 'saved' | 'saving' | 'error'

@@ -41,3 +41,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .toolbar-button:hover { background: var(--chrome); color: var(--ink); }
 .sidebar-scrollbar::-webkit-scrollbar { width: 8px; }
 .sidebar-scrollbar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+.editor-surface { min-height: 52rem; font-size: 1.08rem; line-height: 1.85; outline: none; }
+.editor-surface > :first-child { margin-top: 0; }
+.editor-surface h1 { margin: 0 0 1.25rem; font-size: clamp(2.25rem, 5vw, 3.4rem); font-weight: 700; letter-spacing: -0.04em; line-height: 1.08; }
+.editor-surface h2 { margin: 2.8rem 0 1rem; font-size: 1.7rem; font-weight: 700; line-height: 1.25; }
+.editor-surface h3 { margin: 2rem 0 0.75rem; font-size: 1.3rem; font-weight: 700; line-height: 1.35; }
+.editor-surface p { margin: 0 0 1.45rem; }
+.editor-surface ul, .editor-surface ol { margin: 0 0 1.45rem 1.25rem; padding-left: 1.25rem; }
+.editor-surface ul { list-style: disc; }
+.editor-surface ol { list-style: decimal; }
+.editor-surface a, .editor-link { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.editor-surface .is-editor-empty:first-child::before { color: var(--muted); content: attr(data-placeholder); float: left; height: 0; pointer-events: none; }
