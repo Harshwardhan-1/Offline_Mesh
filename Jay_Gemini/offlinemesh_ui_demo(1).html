@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OfflineMesh — Collaborative Document Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* =========================================================================
+       WARM PEACH PARCHMENT (LIGHT) & SMOKED ESPRESSO (DARK) DESIGN SYSTEM
+       Strict rules: 1px borders, no gradients, no neon glows, no glassmorphism.
+    ========================================================================= */
+    :root, [data-theme="light"] {
+      --bg-desk: #F6E8DB;
+      --bg-paper: #FCF6EF;
+      --bg-subtle: #EFE0D1;
+      --bg-hover: #E7D4C1;
+      --ink-primary: #2B211B;
+      --ink-muted: #6E5B4F;
+      --border: #E0CBB8;
+      --border-strong: #CEB49D;
+      --accent: #C85A32;
+      --accent-hover: #AD4824;
+      --accent-soft: #F4DDD0;
+      --accent-ink: #FFFFFF;
+
+      --st-synced: #2E6F40;
+      --st-synced-bg: #E4F0E7;
+      --st-synced-border: #BBD8C3;
+
+      --st-offline: #8C6239;
+      --st-offline-bg: #EFE2D4;
+      --st-offline-border: #D5BEA8;
+
+      --st-syncing: #B85D19;
+      --st-syncing-bg: #F8E6D6;
+      --st-syncing-border: #E3C1A3;
+
+      --st-conflict: #B4342B;
+      --st-conflict-bg: #F9DFDD;
+      --st-conflict-border: #E2ACA7;
+
+      --paper-shadow: 0 1px 3px rgba(43, 33, 27, 0.06);
+    }
+
+    [data-theme="dark"] {
+      --bg-desk: #1B1613;
+      --bg-paper: #241D19;
+      --bg-subtle: #2E2520;
+      --bg-hover: #3A2F29;
+      --ink-primary: #F6E8DB;
+      --ink-muted: #B6A293;
+      --border: #3B302A;
+      --border-strong: #52433B;
+      --accent: #E0734B;
+      --accent-hover: #EB8660;
+      --accent-soft: #3D261D;
+      --accent-ink: #1B1613;
+
+      --st-synced: #7DD196;
+      --st-synced-bg: #1B2D21;
+      --st-synced-border: #2C4D37;
+
+      --st-offline: #D9B38C;
+      --st-offline-bg: #2D241D;
+      --st-offline-border: #4A3B2F;
+
+      --st-syncing: #F0A868;
+      --st-syncing-bg: #342316;
+      --st-syncing-border: #593B24;
+
+      --st-conflict: #F2968F;
+      --st-conflict-bg: #3A1D1B;
+      --st-conflict-border: #69322E;
+
+      --paper-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-desk);
+      color: var(--ink-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .bg-desk { background-color: var(--bg-desk); }
+    .bg-paper { background-color: var(--bg-paper); }
+    .bg-subtle { background-color: var(--bg-subtle); }
+    .bg-accent-soft { background-color: var(--accent-soft); }
+    .ink-primary { color: var(--ink-primary); }
+    .ink-muted { color: var(--ink-muted); }
+    .ink-accent { color: var(--accent); }
+    .border-ui { border-color: var(--border); }
+    .border-ui-strong { border-color: var(--border-strong); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .btn:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+    .btn-primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    .btn-ghost {
+      border-color: transparent;
+      background-color: transparent;
+    }
+    .btn-ghost:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
+      border-color: transparent;
+    }
+    .btn-sm {
+      height: 26px;
+      padding: 0 8px;
+      font-size: 12px;
+    }
+
+    /* Ribbon Icon Buttons */
+    .rib-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-primary);
+      cursor: pointer;
+      transition: background-color 0.1s ease, border-color 0.1s ease;
+    }
+    .rib-btn:hover {
+      background-color: var(--bg-subtle);
+    }
+    .rib-btn.is-active {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .rib-select {
+      height: 28px;
+      padding: 0 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      font-size: 12px;
+      font-weight: 500;
+      outline: none;
+      cursor: pointer;
+    }
+    .rib-select:hover, .rib-select:focus {
+      border-color: var(--border-strong);
+      background-color: var(--bg-subtle);
+    }
+    .rib-sep {
+      width: 1px;
+      height: 18px;
+      background-color: var(--border);
+      margin: 0 4px;
+      flex-shrink: 0;
+    }
+
+    /* Friendly Status Pill */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 26px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .st-synced { color: var(--st-synced); background: var(--st-synced-bg); border-color: var(--st-synced-border); }
+    .st-synced .status-dot { background: var(--st-synced); }
+    .st-offline { color: var(--st-offline); background: var(--st-offline-bg); border-color: var(--st-offline-border); }
+    .st-offline .status-dot { background: var(--st-offline); }
+    .st-syncing { color: var(--st-syncing); background: var(--st-syncing-bg); border-color: var(--st-syncing-border); }
+    .st-syncing .status-dot { background: var(--st-syncing); }
+    .st-conflict { color: var(--st-conflict); background: var(--st-conflict-bg); border-color: var(--st-conflict-border); }
+    .st-conflict .status-dot { background: var(--st-conflict); }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 32px;
+      height: 18px;
+      border-radius: 999px;
+      background-color: var(--border-strong);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+      flex-shrink: 0;
+    }
+    .switch[data-on="true"] {
+      background-color: var(--st-synced);
+    }
+    .switch[data-on="false"] {
+      background-color: var(--st-offline);
+    }
+    .switch-knob {
+      position: absolute;
+      left: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background-color: var(--bg-paper);
+      transition: transform 0.15s ease;
+    }
+    .switch[data-on="true"] .switch-knob {
+      transform: translateX(14px);
+    }
+
+    /* Paper Document Canvas */
+    .paper-sheet {
+      width: 100%;
+      max-width: 816px;
+      min-height: 920px;
+      background-color: var(--bg-paper);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      box-shadow: var(--paper-shadow);
+      padding: 64px 72px;
+      transform-origin: top center;
+      transition: transform 0.15s ease;
+    }
+    @media (max-width: 768px) {
+      .paper-sheet {
+        padding: 32px 24px;
+        min-height: 680px;
+      }
+    }
+
+    .demo-paper-sheet {
+      width: 100%;
+      min-height: 460px;
+      background-color: var(--bg-paper);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      box-shadow: var(--paper-shadow);
+      padding: 28px 32px;
+    }
+
+    /* Rich Text Prose Styling */
+    .doc-editor {
+      outline: none;
+      color: var(--ink-primary);
+      font-size: 15px;
+      line-height: 1.72;
+      word-wrap: break-word;
+    }
+    .doc-editor h1 {
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1.25;
+      margin: 0 0 14px 0;
+      letter-spacing: -0.02em;
+    }
+    .doc-editor h2 {
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 1.35;
+      margin: 22px 0 10px 0;
+      letter-spacing: -0.01em;
+    }
+    .doc-editor h3 {
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.4;
+      margin: 16px 0 8px 0;
+    }
+    .doc-editor p {
+      margin: 0 0 12px 0;
+    }
+    .doc-editor blockquote {
+      margin: 14px 0;
+      padding: 8px 16px;
+      border-left: 3px solid var(--accent);
+      background-color: var(--bg-subtle);
+      color: var(--ink-muted);
+      font-style: italic;
+    }
+    .doc-editor ul {
+      list-style-type: disc;
+      padding-left: 24px;
+      margin: 0 0 12px 0;
+    }
+    .doc-editor ol {
+      list-style-type: decimal;
+      padding-left: 24px;
+      margin: 0 0 12px 0;
+    }
+    .doc-editor li {
+      margin-bottom: 5px;
+    }
+    .doc-editor hr {
+      border: none;
+      border-top: 1px solid var(--border-strong);
+      margin: 20px 0;
+    }
+    .doc-editor a {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+    .doc-editor table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: 14px;
+    }
+    .doc-editor th, .doc-editor td {
+      border: 1px solid var(--border-strong);
+      padding: 8px 10px;
+      text-align: left;
+      min-width: 60px;
+    }
+    .doc-editor th {
+      background-color: var(--bg-subtle);
+      font-weight: 600;
+    }
+    .doc-editor .checklist-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 0 0 8px 0;
+    }
+    .doc-editor .checklist-item input[type="checkbox"] {
+      margin-top: 5px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Popovers */
+    .popover {
+      position: absolute;
+      z-index: 40;
+      background-color: var(--bg-paper);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      box-shadow: 0 4px 12px rgba(43, 33, 27, 0.12);
+    }
+
+    /* Print Styles */
+    @media print {
+      header, #ribbonBar, #findBar, #statusFooter, #docsDrawer, #conflictBannerWrap, #toastWrap {
+        display: none !important;
+      }
+      body, #mainScrollArea {
+        background: #FFFFFF !important;
+        overflow: visible !important;
+        height: auto !important;
+        padding: 0 !important;
+      }
+      .paper-sheet {
+        border: none !important;
+        box-shadow: none !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        transform: none !important;
+      }
+    }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+  <!-- =========================================================================
+       MODE 1: GENERAL-USER WORD PROCESSOR (DEFAULT VIEW)
+  ========================================================================= -->
+  <div id="wordAppView" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+
+    <!-- 1. COMPACT TOP HEADER BAR -->
+    <header class="h-12 bg-paper border-b border-ui px-3 flex items-center justify-between gap-2 shrink-0 relative z-30">
+      <!-- Left: Logo, Documents Drawer Button, Editable Title -->
+      <div class="flex items-center gap-2 min-w-0">
+        <button id="docsDrawerBtn" class="btn btn-ghost px-2" title="Documents">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.5 4h11M2.5 8h11M2.5 12h7.5"/>
+          </svg>
+        </button>
+
+        <div class="flex items-center gap-2 shrink-0 select-none">
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" class="ink-accent">
+            <rect x="1.75" y="1.75" width="4.5" height="4.5" rx="1"/>
+            <rect x="9.75" y="1.75" width="4.5" height="4.5" rx="1"/>
+            <rect x="5.75" y="9.75" width="4.5" height="4.5" rx="1"/>
+            <path d="M6.25 4h3.5M4 6.25V9l1.75 1.75M12 6.25V9l-1.75 1.75"/>
+          </svg>
+          <span class="font-semibold text-[13.5px] tracking-tight hidden sm:inline">OfflineMesh</span>
+        </div>
+
+        <span class="ink-muted text-xs select-none">/</span>
+
+        <input
+          id="docTitleInput"
+          type="text"
+          value="Q1 Product Launch Plan"
+          aria-label="Document Title"
+          class="bg-transparent border border-transparent hover:border-ui focus:border-ui-strong focus:bg-subtle rounded px-2 py-1 text-[13.5px] font-medium ink-primary outline-none w-36 sm:w-56 truncate"
+        />
+      </div>
+
+      <!-- Right: Friendly Sync Pill, Avatars, Share, Export, Theme, Hackathon Demo -->
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Friendly Sync Status Pill + Popover -->
+        <div class="relative">
+          <button id="syncPillBtn" class="status-pill st-synced" type="button">
+            <span class="status-dot"></span>
+            <span id="syncPillText">Saved</span>
+          </button>
+
+          <div id="syncPopover" class="hidden popover right-0 top-9 w-64 p-3 space-y-3">
+            <div class="space-y-1">
+              <div class="text-[12.5px] font-semibold ink-primary" id="syncPopTitle">All changes saved</div>
+              <div class="text-[11.5px] ink-muted" id="syncPopTime">Last saved just now</div>
+            </div>
+            <div class="border-t border-ui pt-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[12px] font-medium ink-primary">Work Offline</div>
+                <div class="text-[11px] ink-muted">Save edits locally on device</div>
+              </div>
+              <button id="popOfflineSwitch" type="button" class="switch" data-on="true" aria-label="Toggle Online or Offline">
+                <span class="switch-knob"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collaborator Initials -->
+        <div class="hidden md:flex items-center -space-x-1">
+          <span title="Alex Rivera (You)" class="w-7 h-7 rounded-full bg-accent-soft border border-ui flex items-center justify-center text-[11px] font-semibold ink-accent cursor-default">AR</span>
+          <span title="Maya Kapoor (Collaborator)" class="w-7 h-7 rounded-full bg-subtle border border-ui flex items-center justify-center text-[11px] font-semibold ink-muted cursor-default">MK</span>
+        </div>
+
+        <!-- Share Button -->
+        <button id="shareBtn" class="btn btn-primary btn-sm">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.5 2.5L13.5 5.5L10.5 8.5"/>
+            <path d="M13.5 5.5H6.5C4.29 5.5 2.5 7.29 2.5 9.5V13.5"/>
+          </svg>
+          <span class="hidden sm:inline">Share</span>
+        </button>
+
+        <!-- Export Dropdown -->
+        <div class="relative">
+          <button id="exportBtn" class="btn btn-sm" title="Export Document">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 2.5v7.5M5 7l3 3 3-3M2.5 11.5v1.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1.5"/>
+            </svg>
+            <span class="hidden lg:inline">Export</span>
+          </button>
+          <div id="exportMenu" class="hidden popover right-0 top-9 w-48 py-1">
+            <button id="exportDocBtn" class="w-full text-left px-3 py-2 text-[12.5px] hover:bg-subtle flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 2h5.5L13 5.5V14H4V2z"/><path d="M9.5 2v3.5H13"/></svg>
+              Word Document (.doc)
+            </button>
+            <button id="exportTxtBtn" class="w-full text-left px-3 py-2 text-[12.5px] hover:bg-subtle flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M3 4h10M3 8h10M3 12h6"/></svg>
+              Plain Text (.txt)
+            </button>
+            <button id="exportPrintBtn" class="w-full text-left px-3 py-2 text-[12.5px] hover:bg-subtle flex items-center gap-2">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 6V2.5h8V6M4 11H2.5V6.5h11V11H12M4 9.5h8V14H4V9.5z"/></svg>
+              Print / Save as PDF
+            </button>
+          </div>
+        </div>
+
+        <!-- Theme Toggle -->
+        <button id="themeToggleBtn" class="btn btn-sm px-2" title="Switch Light / Dark Theme" aria-label="Toggle Theme">
+          <svg id="iconMoon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round">
+            <path d="M13 9.7A5.4 5.4 0 0 1 6.3 3a5.4 5.4 0 1 0 6.7 6.7z"/>
+          </svg>
+          <svg id="iconSun" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" class="hidden">
+            <circle cx="8" cy="8" r="2.8"/>
+            <path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1 1M11.4 11.4l1 1M12.4 3.6l-1 1M4.6 11.4l-1 1"/>
+          </svg>
+        </button>
+
+        <!-- Discreet Hackathon Demo Button -->
+        <button id="enterDemoBtn" class="btn btn-sm" title="Open Live Two-User Judge Presentation Mode">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="1.75" y="2.5" width="12.5" height="9" rx="1.2"/>
+            <path d="M8 2.5v9M5.5 14h5"/>
+          </svg>
+          <span class="hidden sm:inline">Hackathon Demo</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2. MICROSOFT WORD / GOOGLE DOCS FORMATTING RIBBON -->
+    <div id="ribbonBar" class="bg-paper border-b border-ui px-3 py-1.5 flex items-center gap-1 overflow-x-auto shrink-0 relative z-20">
+      <!-- History -->
+      <button class="rib-btn" data-cmd="undo" title="Undo (Ctrl+Z)">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 6.5H10a3.5 3.5 0 1 1 0 7H7M6.5 4L4 6.5 6.5 9"/></svg>
+      </button>
+      <button class="rib-btn" data-cmd="redo" title="Redo (Ctrl+Y)">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 6.5H6a3.5 3.5 0 1 0 0 7h3M9.5 4L12 6.5 9.5 9"/></svg>
+      </button>
+
+      <div class="rib-sep"></div>
+
+      <!-- Block Style -->
+      <select id="blockStyleSelect" class="rib-select" title="Text Style">
+        <option value="P">Normal text</option>
+        <option value="H1">Heading 1</option>
+        <option value="H2">Heading 2</option>
+        <option value="H3">Heading 3</option>
+        <option value="BLOCKQUOTE">Quote</option>
+      </select>
+
+      <!-- Font Family -->
+      <select id="fontFamilySelect" class="rib-select" title="Font Family">
+        <option value="Inter, -apple-system, Segoe UI, sans-serif">Sans Serif</option>
+        <option value="Georgia, Cambria, serif">Georgia Serif</option>
+        <option value="JetBrains Mono, ui-monospace, monospace">Monospace</option>
+      </select>
+
+      <!-- Font Size -->
+      <select id="fontSizeSelect" class="rib-select w-14" title="Font Size">
+        <option value="12px">12</option>
+        <option value="14px">14</option>
+        <option value="15px" selected>15</option>
+        <option value="18px">18</option>
+        <option value="24px">24</option>
+        <option value="32px">32</option>
+      </select>
+
+      <div class="rib-sep"></div>
+
+      <!-- Inline Formatting -->
+      <button class="rib-btn" data-cmd="bold" title="Bold (Ctrl+B)">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3h4a2.25 2.25 0 0 1 0 4.5h-4V3zM4.5 7.5h4.5a2.5 2.5 0 0 1 0 5H4.5v-5z"/></svg>
+      </button>
+      <button class="rib-btn" data-cmd="italic" title="Italic (Ctrl+I)">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3h-4M9.5 13h-4M9 3L7 13"/></svg>
+      </button>
+      <button class="rib-btn" data-cmd="underline" title="Underline (Ctrl+U)">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3v4.5a3.5 3.5 0 0 0 7 0V3M3.5 13.5h9"/></svg>
+      </button>
+      <button class="rib-btn" data-cmd="strikeThrough" title="Strikethrough">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M2.5 8h11M10.5 5.2C10.5 3.8 9.4 3 7.8 3 6.2 3 5.2 3.8 5.2 5c0 .9.5 1.4 1.5 1.8M5.3 10.8c.3 1.3 1.4 2.2 3 2.2 1.7 0 2.7-.9 2.7-2.2 0-.6-.2-1.1-.7-1.4"/></svg>
+      </button>
+
+      <div class="rib-sep"></div>
+
+      <!-- Text Color Swatch Popover -->
+      <div class="relative">
+        <button id="textColorBtn" class="rib-btn" title="Text Color">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4.5 11.5L8 2.5l3.5 9M5.7 8.5h4.6"/>
+            <path d="M3 13.75h10" stroke="var(--accent)" stroke-width="2.2"/>
+          </svg>
+        </button>
+        <div id="textColorPop" class="hidden popover left-0 top-9 p-2 flex items-center gap-1.5">
+          <button class="w-5 h-5 rounded-full border border-ui-strong" style="background:#2B211B" data-forecolor="#2B211B" title="Espresso"></button>
+          <button class="w-5 h-5 rounded-full border border-ui-strong" style="background:#C85A32" data-forecolor="#C85A32" title="Terracotta"></button>
+          <button class="w-5 h-5 rounded-full border border-ui-strong" style="background:#2E6F40" data-forecolor="#2E6F40" title="Forest"></button>
+          <button class="w-5 h-5 rounded-full border border-ui-strong" style="background:#3B556E" data-forecolor="#3B556E" title="Slate"></button>
+          <button class="w-5 h-5 rounded-full border border-ui-strong" style="background:#8E3B56" data-forecolor="#8E3B56" title="Berry"></button>
+        </div>
+      </div>
+
+      <!-- Highlight Color Swatch Popover -->
+      <div class="relative">
+        <button id="hiliteColorBtn" class="rib-btn" title="Highlight Color">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9.5 3l3.5 3.5-6.5 6.5H3V9.5L9.5 3z"/>
+            <path d="M2.5 14h11" stroke="#EAB676" stroke-width="2.2"/>
+          </svg>
+        </button>
+        <div id="hiliteColorPop" class="hidden popover left-0 top-9 p-2 flex items-center gap-1.5">
+          <button class="w-5 h-5 rounded border border-ui-strong" style="background:#F4DDD0" data-hilite="#F4DDD0" title="Warm Peach"></button>
+          <button class="w-5 h-5 rounded border border-ui-strong" style="background:#F7E5B7" data-hilite="#F7E5B7" title="Soft Amber"></button>
+          <button class="w-5 h-5 rounded border border-ui-strong" style="background:#D9EFE0" data-hilite="#D9EFE0" title="Mint"></button>
+          <button class="px-1.5 h-5 rounded border border-ui text-[10px] font-medium" data-hilite="transparent" title="No Highlight">None</button>
+        </div>
+      </div>
+
+      <!-- Clear Formatting -->
+      <button class="rib-btn" data-cmd="removeFormat" title="Clear Formatting">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l10 10M6.5 3h6M8.5 3L7 7.5M5.5 13h3"/></svg>
+      </button>
+
+      <div class="rib-sep"></div>
+
+      <!-- Alignment -->
+      <button class="rib-btn" data-cmd="justifyLeft" title="Align Left">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M2.5 4h11M2.5 7h7.5M2.5 10h11M2.5 13h7.5"/></svg>
+      </button>
+      <button class="rib-btn" data-cmd="justifyCenter" title="Align Center">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M2.5 4h11M4.25 7h7.5M2.5 10h11M4.25 13h7.5"/></svg>
+      </button>
+      <button class="rib-btn" data-cmd="justifyRight" title="Align Right">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M2.5 4h11M6 7h7.5M2.5 10h11M6 13h7.5"/></svg>
+      </button>
+      <button class="rib-btn" data-cmd="justifyFull" title="Justify">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M2.5 4h11M2.5 7h11M2.5 10h11M2.5 13h11"/></svg>
+      </button>
+
+      <div class="rib-sep"></div>
+
+      <!-- Lists & Insert -->
+      <button class="rib-btn" data-cmd="insertUnorderedList" title="Bullet List">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="3" cy="4.5" r="0.8" fill="currentColor"/><circle cx="3" cy="8" r="0.8" fill="currentColor"/><circle cx="3" cy="11.5" r="0.8" fill="currentColor"/><path d="M6 4.5h7.5M6 8h7.5M6 11.5h7.5"/></svg>
+      </button>
+      <button class="rib-btn" data-cmd="insertOrderedList" title="Numbered List">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M2.5 4.5h1.5M3.25 3v3M2.5 9h1.5M2.5 12.5h1.5M6.5 4.5h7M6.5 8h7M6.5 11.5h7"/></svg>
+      </button>
+      <button id="insertChecklistBtn" class="rib-btn" title="Insert Checklist Item">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="4" height="4" rx="0.75"/><path d="M3.5 5l.8.8 1.5-1.5M8.5 5h5M2.5 11h4M8.5 11h5"/></svg>
+      </button>
+      <button class="rib-btn" data-cmd="insertHorizontalRule" title="Horizontal Divider">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M2.5 8h11"/></svg>
+      </button>
+      <button id="insertTableBtn" class="rib-btn" title="Insert 3x3 Table">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><rect x="2.25" y="2.75" width="11.5" height="10.5" rx="1"/><path d="M2.25 6.25h11.5M2.25 9.75h11.5M6.1 2.75v10.5M9.9 2.75v10.5"/></svg>
+      </button>
+      <button id="insertLinkBtn" class="rib-btn" title="Insert Link">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l1.8-1.8a3 3 0 0 0-4.2-4.2L7.5 4.3"/><path d="M9.2 6.8a3 3 0 0 0-4.2 0L3.2 8.6a3 3 0 0 0 4.2 4.2l1.1-1.1"/></svg>
+      </button>
+
+      <div class="rib-sep"></div>
+
+      <!-- Find & Replace Toggle -->
+      <button id="findToggleBtn" class="rib-btn" title="Find & Replace">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.25"/><path d="M10.2 10.2L13.5 13.5"/></svg>
+      </button>
+    </div>
+
+    <!-- FIND & REPLACE BAR (Hidden by default) -->
+    <div id="findBar" class="hidden bg-subtle border-b border-ui px-4 py-2 flex flex-wrap items-center gap-2 shrink-0">
+      <input id="findInput" type="text" placeholder="Find in document..." class="h-7 px-2.5 rounded bg-paper border border-ui text-[12.5px] ink-primary outline-none focus:border-ui-strong w-44" />
+      <input id="replaceInput" type="text" placeholder="Replace with..." class="h-7 px-2.5 rounded bg-paper border border-ui text-[12.5px] ink-primary outline-none focus:border-ui-strong w-44" />
+      <button id="replaceAllBtn" class="btn btn-sm btn-primary">Replace All</button>
+      <span id="findFeedback" class="text-[12px] ink-muted"></span>
+      <button id="closeFindBtn" class="btn btn-ghost btn-sm ml-auto" aria-label="Close Find Bar">Close</button>
+    </div>
+
+    <!-- 3. WORKSPACE BODY: DOCUMENTS DRAWER + CENTERED PAPER CANVAS -->
+    <div class="flex-1 flex min-h-0 overflow-hidden relative">
+
+      <!-- Collapsible Documents Drawer -->
+      <aside id="docsDrawer" class="hidden w-64 bg-paper border-r border-ui flex flex-col shrink-0 z-20">
+        <div class="p-3 border-b border-ui flex items-center justify-between">
+          <span class="text-[12.5px] font-semibold ink-primary">My Documents</span>
+          <button id="newDocBtn" class="btn btn-primary btn-sm">+ New</button>
+        </div>
+        <div id="docsList" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+      </aside>
+
+      <!-- Main Desk Scroll Area -->
+      <div id="mainScrollArea" class="flex-1 overflow-y-auto px-4 py-7 flex flex-col items-center">
+
+        <!-- Human-Friendly Conflict Resolution Banner (Hidden until needed) -->
+        <div id="conflictBannerWrap" class="hidden w-full max-w-[816px] mb-5"></div>
+
+        <!-- Centered A4/Letter Paper Sheet -->
+        <div id="paperSheet" class="paper-sheet">
+          <div id="wordEditor" class="doc-editor" contenteditable="true" spellcheck="true"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. CLEAN BOTTOM STATUS BAR -->
+    <footer id="statusFooter" class="h-8 bg-paper border-t border-ui px-4 flex items-center justify-between text-[12px] ink-muted shrink-0 gap-3">
+      <div class="flex items-center gap-4">
+        <span id="wordCountLabel">0 words</span>
+        <span id="charCountLabel" class="hidden sm:inline">0 characters</span>
+        <span id="readTimeLabel" class="hidden md:inline">1 min read</span>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <!-- Zoom Selector -->
+        <div class="flex items-center gap-1.5">
+          <span class="hidden sm:inline">Zoom</span>
+          <select id="zoomSelect" class="bg-transparent border border-ui rounded px-1.5 py-0.5 text-[11.5px] ink-primary outline-none cursor-pointer">
+            <option value="0.9">90%</option>
+            <option value="1" selected>100%</option>
+            <option value="1.15">115%</option>
+          </select>
+        </div>
+
+        <!-- Subtle Online / Offline Switch -->
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <span id="footerConnLabel" class="font-medium ink-primary">Online</span>
+          <button id="footerConnSwitch" type="button" class="switch" data-on="true" aria-label="Toggle Online or Offline">
+            <span class="switch-knob"></span>
+          </button>
+        </label>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =========================================================================
+       MODE 2: HACKATHON DEMO MODE (SIDE-BY-SIDE DUAL WORD EDITORS)
+  ========================================================================= -->
+  <div id="demoAppView" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden bg-desk">
+
+    <!-- Presentation Control Bar -->
+    <header class="bg-paper border-b border-ui px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" class="ink-accent">
+            <rect x="1.75" y="1.75" width="4.5" height="4.5" rx="1"/>
+            <rect x="9.75" y="1.75" width="4.5" height="4.5" rx="1"/>
+            <rect x="5.75" y="9.75" width="4.5" height="4.5" rx="1"/>
+            <path d="M6.25 4h3.5M4 6.25V9l1.75 1.75M12 6.25V9l-1.75 1.75"/>
+          </svg>
+          <span class="font-semibold text-[13.5px]">Live Multi-User Sync Demo</span>
+        </div>
+        <button id="exitDemoBtn" class="btn btn-sm">Exit Demo Mode</button>
+      </div>
+
+      <!-- One-Click Judge Scenarios -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="scenarioIndependentBtn" class="btn btn-primary btn-sm">1. Independent Offline Edits</button>
+        <button id="scenarioConflictBtn" class="btn btn-sm">2. Overlapping Conflict</button>
+        <button id="scenarioResetBtn" class="btn btn-sm">Reset Demo</button>
+        <div class="rib-sep hidden sm:block"></div>
+        <button id="judgeDrawerToggleBtn" class="btn btn-sm">Under the Hood (For Judges)</button>
+      </div>
+    </header>
+
+    <!-- Presenter Hint Banner -->
+    <div id="demoHintBar" class="hidden bg-accent-soft border-b border-ui px-4 py-1.5 text-[12.5px] ink-primary flex items-center justify-between gap-2 shrink-0">
+      <span id="demoHintText"></span>
+      <button id="closeHintBtn" class="text-[11.5px] font-medium ink-accent underline cursor-pointer">Dismiss</button>
+    </div>
+
+    <!-- Dual Word Editors Grid -->
+    <div class="flex-1 grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border)] min-h-0 overflow-hidden">
+
+      <!-- LEFT PANE: ALEX RIVERA -->
+      <section class="flex flex-col min-h-0 bg-desk">
+        <!-- Alex Header -->
+        <div class="h-11 bg-paper border-b border-ui px-3 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-accent-soft border border-ui flex items-center justify-center text-[10.5px] font-semibold ink-accent">AR</span>
+            <span class="text-[13px] font-semibold">Alex Rivera</span>
+            <span id="demoStatusAlex" class="status-pill st-synced !h-6 !text-[11.5px] !cursor-default">
+              <span class="status-dot"></span>
+              <span id="demoStatusTextAlex">Synced</span>
+            </span>
+          </div>
+          <label class="inline-flex items-center gap-2 text-[12px] font-medium ink-muted cursor-pointer">
+            <span id="demoConnLabelAlex">Online</span>
+            <button id="demoConnSwitchAlex" type="button" class="switch" data-on="true" aria-label="Alex Online or Offline">
+              <span class="switch-knob"></span>
+            </button>
+          </label>
+        </div>
+
+        <!-- Compact Formatting Toolbar (Alex) -->
+        <div class="bg-paper border-b border-ui px-2.5 py-1 flex items-center gap-1 shrink-0" data-demo-toolbar="alex">
+          <button class="rib-btn" data-dcmd="bold" title="Bold"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.5 3h4a2.25 2.25 0 0 1 0 4.5h-4V3zM4.5 7.5h4.5a2.5 2.5 0 0 1 0 5H4.5v-5z"/></svg></button>
+          <button class="rib-btn" data-dcmd="italic" title="Italic"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M10.5 3h-4M9.5 13h-4M9 3L7 13"/></svg></button>
+          <button class="rib-btn" data-dcmd="underline" title="Underline"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4.5 3v4.5a3.5 3.5 0 0 0 7 0V3M3.5 13.5h9"/></svg></button>
+          <div class="rib-sep"></div>
+          <button class="rib-btn text-[11px] font-bold" data-dblock="H1" title="Heading 1">H1</button>
+          <button class="rib-btn text-[11px] font-bold" data-dblock="H2" title="Heading 2">H2</button>
+          <button class="rib-btn" data-dcmd="insertUnorderedList" title="Bullet List"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="3" cy="4.5" r="0.8" fill="currentColor"/><circle cx="3" cy="8" r="0.8" fill="currentColor"/><circle cx="3" cy="11.5" r="0.8" fill="currentColor"/><path d="M6 4.5h7.5M6 8h7.5M6 11.5h7.5"/></svg></button>
+          <button class="rib-btn" data-dhilite="#F4DDD0" title="Highlight"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9.5 3l3.5 3.5-6.5 6.5H3V9.5L9.5 3z"/><path d="M2.5 14h11" stroke="#EAB676" stroke-width="2"/></svg></button>
+        </div>
+
+        <!-- Alex Conflict Card -->
+        <div id="demoConflictAlex" class="hidden px-4 pt-3 shrink-0"></div>
+
+        <!-- Alex Paper Sheet -->
+        <div class="flex-1 overflow-y-auto p-4">
+          <div class="demo-paper-sheet">
+            <div id="demoEditorAlex" class="doc-editor" contenteditable="true" spellcheck="true"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANE: MAYA KAPOOR -->
+      <section class="flex flex-col min-h-0 bg-desk">
+        <!-- Maya Header -->
+        <div class="h-11 bg-paper border-b border-ui px-3 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-subtle border border-ui flex items-center justify-center text-[10.5px] font-semibold ink-muted">MK</span>
+            <span class="text-[13px] font-semibold">Maya Kapoor</span>
+            <span id="demoStatusMaya" class="status-pill st-synced !h-6 !text-[11.5px] !cursor-default">
+              <span class="status-dot"></span>
+              <span id="demoStatusTextMaya">Synced</span>
+            </span>
+          </div>
+          <label class="inline-flex items-center gap-2 text-[12px] font-medium ink-muted cursor-pointer">
+            <span id="demoConnLabelMaya">Online</span>
+            <button id="demoConnSwitchMaya" type="button" class="switch" data-on="true" aria-label="Maya Online or Offline">
+              <span class="switch-knob"></span>
+            </button>
+          </label>
+        </div>
+
+        <!-- Compact Formatting Toolbar (Maya) -->
+        <div class="bg-paper border-b border-ui px-2.5 py-1 flex items-center gap-1 shrink-0" data-demo-toolbar="maya">
+          <button class="rib-btn" data-dcmd="bold" title="Bold"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.5 3h4a2.25 2.25 0 0 1 0 4.5h-4V3zM4.5 7.5h4.5a2.5 2.5 0 0 1 0 5H4.5v-5z"/></svg></button>
+          <button class="rib-btn" data-dcmd="italic" title="Italic"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M10.5 3h-4M9.5 13h-4M9 3L7 13"/></svg></button>
+          <button class="rib-btn" data-dcmd="underline" title="Underline"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4.5 3v4.5a3.5 3.5 0 0 0 7 0V3M3.5 13.5h9"/></svg></button>
+          <div class="rib-sep"></div>
+          <button class="rib-btn text-[11px] font-bold" data-dblock="H1" title="Heading 1">H1</button>
+          <button class="rib-btn text-[11px] font-bold" data-dblock="H2" title="Heading 2">H2</button>
+          <button class="rib-btn" data-dcmd="insertUnorderedList" title="Bullet List"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="3" cy="4.5" r="0.8" fill="currentColor"/><circle cx="3" cy="8" r="0.8" fill="currentColor"/><circle cx="3" cy="11.5" r="0.8" fill="currentColor"/><path d="M6 4.5h7.5M6 8h7.5M6 11.5h7.5"/></svg></button>
+          <button class="rib-btn" data-dhilite="#F4DDD0" title="Highlight"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9.5 3l3.5 3.5-6.5 6.5H3V9.5L9.5 3z"/><path d="M2.5 14h11" stroke="#EAB676" stroke-width="2"/></svg></button>
+        </div>
+
+        <!-- Maya Conflict Card -->
+        <div id="demoConflictMaya" class="hidden px-4 pt-3 shrink-0"></div>
+
+        <!-- Maya Paper Sheet -->
+        <div class="flex-1 overflow-y-auto p-4">
+          <div class="demo-paper-sheet">
+            <div id="demoEditorMaya" class="doc-editor" contenteditable="true" spellcheck="true"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- HIDDEN-BY-DEFAULT "UNDER THE HOOD (FOR JUDGES)" DRAWER -->
+    <aside id="judgeDrawer" class="hidden h-52 bg-paper border-t border-ui-strong flex flex-col shrink-0">
+      <div class="px-4 py-1.5 bg-subtle border-b border-ui flex items-center justify-between text-[12px]">
+        <div class="flex items-center gap-4 font-mono">
+          <span class="font-semibold ink-primary">Sync Engine Inspector</span>
+          <span id="judgeServerVer" class="ink-muted">Server v1</span>
+          <span id="judgePendingCount" class="ink-muted">Pending Ops: 0</span>
+          <span id="judgeDedupCount" class="ink-muted">Deduplicated: 0</span>
+        </div>
+        <button id="closeJudgeDrawerBtn" class="text-[11.5px] font-medium ink-muted hover:ink-primary cursor-pointer">Hide</button>
+      </div>
+      <div id="judgeLogList" class="flex-1 overflow-y-auto p-3 font-mono text-[11.5px] space-y-1.5"></div>
+    </aside>
+  </div>
+
+  <!-- =========================================================================
+       MODALS & TOASTS
+  ========================================================================= -->
+  <!-- Share Modal -->
+  <div id="shareModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-paper border border-ui-strong rounded-md w-full max-w-md overflow-hidden">
+      <div class="px-4 py-3 bg-subtle border-b border-ui flex items-center justify-between">
+        <h2 class="text-[14px] font-semibold">Share Document</h2>
+        <button id="closeShareBtn" class="btn btn-ghost btn-sm px-1.5" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div>
+          <label class="block text-[11.5px] font-medium ink-muted mb-1">Share Code</label>
+          <div class="flex items-center gap-2">
+            <input id="shareCodeInput" type="text" readonly value="MESH-4829" class="flex-1 h-8 px-2.5 bg-desk border border-ui rounded font-mono text-[12.5px] ink-primary outline-none" />
+            <button id="copyCodeBtn" class="btn btn-sm">Copy</button>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11.5px] font-medium ink-muted mb-1">Document Link</label>
+          <div class="flex items-center gap-2">
+            <input id="shareLinkInput" type="text" readonly value="https://offlinemesh.app/doc/q1-launch-plan" class="flex-1 h-8 px-2.5 bg-desk border border-ui rounded text-[12.5px] ink-primary outline-none" />
+            <button id="copyLinkBtn" class="btn btn-primary btn-sm">Copy Link</button>
+          </div>
+          <div id="shareCopyMsg" class="text-[11.5px] ink-accent mt-1 h-4 font-medium"></div>
+        </div>
+        <div class="border-t border-ui pt-3 space-y-2">
+          <div class="text-[11.5px] font-medium ink-muted">People with access</div>
+          <div class="flex items-center justify-between text-[12.5px]">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-accent-soft border border-ui flex items-center justify-center text-[10px] font-semibold ink-accent">AR</span>
+              <span>Alex Rivera (You)</span>
+            </div>
+            <span class="ink-muted text-[11.5px]">Owner</span>
+          </div>
+          <div class="flex items-center justify-between text-[12.5px]">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-subtle border border-ui flex items-center justify-center text-[10px] font-semibold ink-muted">MK</span>
+              <span>Maya Kapoor</span>
+            </div>
+            <span class="ink-muted text-[11.5px]">Can edit</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Insert Link Modal -->
+  <div id="linkModal" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+    <div class="bg-paper border border-ui-strong rounded-md w-full max-w-sm overflow-hidden">
+      <div class="px-4 py-3 bg-subtle border-b border-ui flex items-center justify-between">
+        <h2 class="text-[13.5px] font-semibold">Insert Link</h2>
+        <button id="closeLinkBtn" class="btn btn-ghost btn-sm px-1.5">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+      <div class="p-4 space-y-3">
+        <input id="linkUrlInput" type="url" placeholder="https://example.com" class="w-full h-8 px-2.5 bg-desk border border-ui rounded text-[12.5px] ink-primary outline-none focus:border-ui-strong" />
+        <div class="flex justify-end gap-2">
+          <button id="cancelLinkBtn" class="btn btn-sm">Cancel</button>
+          <button id="applyLinkBtn" class="btn btn-primary btn-sm">Insert</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Subtle Toast Notification -->
+  <div id="toastWrap" class="hidden fixed bottom-10 left-1/2 -translate-x-1/2 z-50 bg-paper border border-ui-strong rounded-md px-3.5 py-2 flex items-center gap-3 text-[12.5px] shadow-sm">
+    <span id="toastText"></span>
+    <button id="toastUndoBtn" class="hidden text-[12px] font-semibold ink-accent underline cursor-pointer">Undo</button>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =======================================================================
+         1. INITIAL SAMPLE DOCUMENTS & PERSISTENCE
+      ======================================================================= */
+      const STORAGE_KEY = 'offlinemesh_word_app_v2';
+
+      const DEFAULT_DOCS = [
+        {
+          id: 'doc-launch',
+          title: 'Q1 Product Launch Plan',
+          updatedAt: 'Today, 2:15 PM',
+          html: `<h1>Q1 Product Launch Plan</h1><p>This brief outlines our rollout milestones, messaging priorities, and team responsibilities for the upcoming spring release. All teams can collaborate directly in this document, even while traveling or working without a stable connection.</p><h2>Key Objectives</h2><ul><li><strong>Seamless Onboarding:</strong> Reduce first-time setup to under two minutes with guided templates.</li><li><strong>Reliable Performance:</strong> Guarantee zero data loss across intermittent connections and browser refreshes.</li><li><strong>Customer Readiness:</strong> Publish updated help guides and partner briefing decks one week prior to launch.</li></ul><h2>Launch Timeline</h2><p>Engineering freeze is scheduled for <strong>March 12</strong>, followed by a five-day beta review with our early-access cohort. Marketing assets and release notes will be finalized on <strong>March 18</strong> ahead of the public announcement.</p><blockquote>Focus on clarity and reliability—every customer touchpoint should feel calm, fast, and dependable.</blockquote>`
+        },
+        {
+          id: 'doc-meeting',
+          title: 'Weekly Design Sync',
+          updatedAt: 'Yesterday',
+          html: `<h1>Weekly Design Sync</h1><p>Notes and action items from Tuesday's product and design review.</p><h2>Decisions Made</h2><ul><li>Adopted the warm parchment palette for improved long-form reading comfort.</li><li>Simplified the top navigation bar to keep the writing canvas distraction-free.</li></ul><h2>Next Steps</h2><p>Share interactive prototypes with five beta customers and gather feedback on the export workflow by Friday.</p>`
+        },
+        {
+          id: 'doc-notes',
+          title: 'Research Interview Notes',
+          updatedAt: 'Dec 18',
+          html: `<h1>Customer Research Notes</h1><p>Summary of interviews with remote field teams and student researchers who frequently write documents in low-connectivity environments.</p><h2>Top Takeaways</h2><p>Users want their editor to behave like a familiar word processor—quietly saving every sentence on the device and syncing automatically once they are back online.</p>`
+        }
+      ];
+
+      const DEMO_INITIAL_HTML = `<h1>Q1 Product Launch Plan</h1><p>This brief outlines our rollout milestones and team responsibilities for the spring release. Everyone can draft updates seamlessly online or offline.</p><h2>Key Objectives</h2><ul><li><strong>Seamless Onboarding:</strong> Reduce setup time to under two minutes.</li><li><strong>Customer Readiness:</strong> Publish updated guides one week before launch.</li></ul><h2>Launch Timeline</h2><p>Engineering freeze is scheduled for <strong>March 12</strong>, followed by a five-day beta review with early-access partners.</p>`;
+
+      function loadAppState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.docs) && parsed.docs.length) return parsed;
+          }
+        } catch (e) {}
+        return {
+          theme: 'light',
+          activeDocId: DEFAULT_DOCS[0].id,
+          docs: JSON.parse(JSON.stringify(DEFAULT_DOCS)),
+          online: true,
+          lastSaved: 'Just now'
+        };
+      }
+
+      let appState = loadAppState();
+      function saveAppState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+      }
+
+      function getActiveDoc() {
+        return appState.docs.find((d) => d.id === appState.activeDocId) || appState.docs[0];
+      }
+
+      /* =======================================================================
+         2. WORD EDITOR ELEMENTS & GENERAL-USER VIEW
+      ======================================================================= */
+      const wordEditor = document.getElementById('wordEditor');
+      const docTitleInput = document.getElementById('docTitleInput');
+      const paperSheet = document.getElementById('paperSheet');
+      const syncPillBtn = document.getElementById('syncPillBtn');
+      const syncPillText = document.getElementById('syncPillText');
+      const syncPopover = document.getElementById('syncPopover');
+      const syncPopTitle = document.getElementById('syncPopTitle');
+      const syncPopTime = document.getElementById('syncPopTime');
+      const popOfflineSwitch = document.getElementById('popOfflineSwitch');
+      const footerConnSwitch = document.getElementById('footerConnSwitch');
+      const footerConnLabel = document.getElementById('footerConnLabel');
+
+      let saveTimer = null;
+      let savedSelection = null;
+
+      function applyTheme() {
+        document.documentElement.setAttribute('data-theme', appState.theme);
+        document.getElementById('iconMoon').classList.toggle('hidden', appState.theme === 'dark');
+        document.getElementById('iconSun').classList.toggle('hidden', appState.theme !== 'dark');
+      }
+
+      function updateWordStats() {
+        const text = (wordEditor.innerText || '').trim();
+        const words = text ? text.split(/\s+/).length : 0;
+        const chars = text.length;
+        const mins = Math.max(1, Math.ceil(words / 200));
+        document.getElementById('wordCountLabel').textContent = `${words} ${words === 1 ? 'word' : 'words'}`;
+        document.getElementById('charCountLabel').textContent = `${chars} characters`;
+        document.getElementById('readTimeLabel').textContent = `${mins} min read`;
+      }
+
+      function setWordStatus(mode) {
+        syncPillBtn.className = `status-pill st-${mode}`;
+        if (mode === 'synced') {
+          syncPillText.textContent = 'Saved';
+          syncPopTitle.textContent = 'All changes saved';
+          syncPopTime.textContent = `Last saved ${appState.lastSaved}`;
+        } else if (mode === 'syncing') {
+          syncPillText.textContent = 'Syncing...';
+          syncPopTitle.textContent = 'Syncing changes...';
+        } else if (mode === 'offline') {
+          syncPillText.textContent = 'Offline — saved on device';
+          syncPopTitle.textContent = 'Working offline';
+          syncPopTime.textContent = 'Edits are safely stored on this device';
+        } else if (mode === 'conflict') {
+          syncPillText.textContent = 'Review edits';
+          syncPopTitle.textContent = 'Edits need your review';
+        }
+        popOfflineSwitch.setAttribute('data-on', String(appState.online));
+        footerConnSwitch.setAttribute('data-on', String(appState.online));
+        footerConnLabel.textContent = appState.online ? 'Online' : 'Offline';
+      }
+
+      function renderDocsList() {
+        const list = document.getElementById('docsList');
+        list.innerHTML = appState.docs.map((doc) => {
+          const active = doc.id === appState.activeDocId;
+          return `
+            <div class="group flex items-center justify-between px-2.5 py-2 rounded cursor-pointer border ${active ? 'bg-accent-soft border-ui-strong' : 'border-transparent hover:bg-subtle'}" data-doc-id="${doc.id}">
+              <div class="min-w-0">
+                <div class="text-[12.5px] font-medium truncate ${active ? 'ink-accent' : 'ink-primary'}">${escapeHtml(doc.title || 'Untitled Document')}</div>
+                <div class="text-[11px] ink-muted">${escapeHtml(doc.updatedAt)}</div>
+              </div>
+              ${appState.docs.length > 1 ? `
+                <button class="delete-doc-btn opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-paper ink-muted" data-del-id="${doc.id}" title="Delete document">
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.5 8.5h5l.5-8.5"/></svg>
+                </button>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        list.querySelectorAll('[data-doc-id]').forEach((el) => {
+          el.addEventListener('click', (e) => {
+            if (e.target.closest('.delete-doc-btn')) return;
+            appState.activeDocId = el.dataset.docId;
+            saveAppState();
+            loadActiveDocIntoEditor();
+          });
+        });
+
+        list.querySelectorAll('.delete-doc-btn').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.delId;
+            appState.docs = appState.docs.filter((d) => d.id !== id);
+            if (appState.activeDocId === id) appState.activeDocId = appState.docs[0].id;
+            saveAppState();
+            loadActiveDocIntoEditor();
+          });
+        });
+      }
+
+      function loadActiveDocIntoEditor() {
+        const doc = getActiveDoc();
+        docTitleInput.value = doc.title;
+        wordEditor.innerHTML = doc.html;
+        updateWordStats();
+        renderDocsList();
+        setWordStatus(appState.online ? 'synced' : 'offline');
+      }
+
+      function handleWordInput() {
+        const doc = getActiveDoc();
+        doc.html = wordEditor.innerHTML;
+        doc.updatedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        appState.lastSaved = doc.updatedAt;
+        saveAppState();
+        updateWordStats();
+
+        if (!appState.online) {
+          setWordStatus('offline');
+          return;
+        }
+        setWordStatus('syncing');
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          setWordStatus('synced');
+        }, 400);
+      }
+
+      wordEditor.addEventListener('input', handleWordInput);
+      docTitleInput.addEventListener('input', () => {
+        const doc = getActiveDoc();
+        doc.title = docTitleInput.value || 'Untitled Document';
+        saveAppState();
+        renderDocsList();
+      });
+
+      function toggleWordOnline() {
+        appState.online = !appState.online;
+        saveAppState();
+        if (appState.online) {
+          setWordStatus('syncing');
+          setTimeout(() => {
+            setWordStatus('synced');
+            showToast('Back online — all changes synced');
+          }, 420);
+        } else {
+          setWordStatus('offline');
+          showToast('Working offline — edits are saved on this device');
+        }
+      }
+
+      popOfflineSwitch.addEventListener('click', toggleWordOnline);
+      footerConnSwitch.addEventListener('click', toggleWordOnline);
+
+      /* =======================================================================
+         3. RIBBON FORMATTING COMMANDS & ACTIVE STATE SYNC
+      ======================================================================= */
+      function execFormat(cmd, val = null) {
+        wordEditor.focus();
+        document.execCommand(cmd, false, val);
+        handleWordInput();
+        updateRibbonStates();
+      }
+
+      document.querySelectorAll('#ribbonBar [data-cmd]').forEach((btn) => {
+        btn.addEventListener('mousedown', (e) => e.preventDefault());
+        btn.addEventListener('click', () => execFormat(btn.dataset.cmd));
+      });
+
+      document.getElementById('blockStyleSelect').addEventListener('change', (e) => {
+        execFormat('formatBlock', e.target.value);
+      });
+
+      document.getElementById('fontFamilySelect').addEventListener('change', (e) => {
+        execFormat('fontName', e.target.value);
+      });
+
+      document.getElementById('fontSizeSelect').addEventListener('change', (e) => {
+        const px = e.target.value;
+        wordEditor.focus();
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount && !sel.isCollapsed) {
+          document.execCommand('fontSize', false, '7');
+          wordEditor.querySelectorAll('font[size="7"]').forEach((f) => {
+            f.removeAttribute('size');
+            f.style.fontSize = px;
+          });
+        } else {
+          wordEditor.style.fontSize = px;
+        }
+        handleWordInput();
+      });
+
+      // Color Popovers
+      const textColorPop = document.getElementById('textColorPop');
+      const hiliteColorPop = document.getElementById('hiliteColorPop');
+
+      document.getElementById('textColorBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        hiliteColorPop.classList.add('hidden');
+        textColorPop.classList.toggle('hidden');
+      });
+      document.getElementById('hiliteColorBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        textColorPop.classList.add('hidden');
+        hiliteColorPop.classList.toggle('hidden');
+      });
+
+      textColorPop.querySelectorAll('[data-forecolor]').forEach((btn) => {
+        btn.addEventListener('mousedown', (e) => e.preventDefault());
+        btn.addEventListener('click', () => {
+          execFormat('foreColor', btn.dataset.forecolor);
+          textColorPop.classList.add('hidden');
+        });
+      });
+
+      hiliteColorPop.querySelectorAll('[data-hilite]').forEach((btn) => {
+        btn.addEventListener('mousedown', (e) => e.preventDefault());
+        btn.addEventListener('click', () => {
+          execFormat('hiliteColor', btn.dataset.hilite);
+          hiliteColorPop.classList.add('hidden');
+        });
+      });
+
+      // Insert Checklist
+      document.getElementById('insertChecklistBtn').addEventListener('mousedown', (e) => e.preventDefault());
+      document.getElementById('insertChecklistBtn').addEventListener('click', () => {
+        execFormat('insertHTML', '<div class="checklist-item"><input type="checkbox" /><span>Action item</span></div>');
+      });
+
+      // Insert 3x3 Table
+      document.getElementById('insertTableBtn').addEventListener('mousedown', (e) => e.preventDefault());
+      document.getElementById('insertTableBtn').addEventListener('click', () => {
+        const tableHtml = `<table><thead><tr><th>Milestone</th><th>Owner</th><th>Target Date</th></tr></thead><tbody><tr><td>Design Sign-off</td><td>Alex</td><td>March 5</td></tr><tr><td>Beta Release</td><td>Maya</td><td>March 12</td></tr></tbody></table><p><br></p>`;
+        execFormat('insertHTML', tableHtml);
+      });
+
+      // Insert Link Modal
+      const linkModal = document.getElementById('linkModal');
+      const linkUrlInput = document.getElementById('linkUrlInput');
+      document.getElementById('insertLinkBtn').addEventListener('click', () => {
+        const sel = window.getSelection();
+        savedSelection = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+        linkUrlInput.value = '';
+        linkModal.classList.remove('hidden');
+        linkUrlInput.focus();
+      });
+      function closeLinkModal() { linkModal.classList.add('hidden'); }
+      document.getElementById('closeLinkBtn').addEventListener('click', closeLinkModal);
+      document.getElementById('cancelLinkBtn').addEventListener('click', closeLinkModal);
+      document.getElementById('applyLinkBtn').addEventListener('click', () => {
+        const url = linkUrlInput.value.trim();
+        closeLinkModal();
+        if (!url) return;
+        wordEditor.focus();
+        if (savedSelection) {
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(savedSelection);
+        }
+        execFormat('createLink', url.startsWith('http') ? url : `https://${url}`);
+      });
+
+      // Find & Replace
+      const findBar = document.getElementById('findBar');
+      document.getElementById('findToggleBtn').addEventListener('click', () => {
+        findBar.classList.toggle('hidden');
+        if (!findBar.classList.contains('hidden')) document.getElementById('findInput').focus();
+      });
+      document.getElementById('closeFindBtn').addEventListener('click', () => findBar.classList.add('hidden'));
+      document.getElementById('replaceAllBtn').addEventListener('click', () => {
+        const query = document.getElementById('findInput').value;
+        const rep = document.getElementById('replaceInput').value;
+        const fb = document.getElementById('findFeedback');
+        if (!query) { fb.textContent = 'Enter text to find.'; return; }
+        const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+        let count = 0;
+        const walker = document.createTreeWalker(wordEditor, NodeFilter.SHOW_TEXT, null);
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach((n) => {
+          if (regex.test(n.nodeValue)) {
+            n.nodeValue = n.nodeValue.replace(regex, () => { count++; return rep; });
+          }
+        });
+        fb.textContent = count ? `Replaced ${count} occurrence${count > 1 ? 's' : ''}.` : 'No matches found.';
+        if (count) handleWordInput();
+      });
+
+      function updateRibbonStates() {
+        document.querySelectorAll('#ribbonBar [data-cmd]').forEach((btn) => {
+          const cmd = btn.dataset.cmd;
+          if (['bold', 'italic', 'underline', 'strikeThrough', 'insertUnorderedList', 'insertOrderedList', 'justifyLeft', 'justifyCenter', 'justifyRight', 'justifyFull'].includes(cmd)) {
+            try {
+              btn.classList.toggle('is-active', document.queryCommandState(cmd));
+            } catch (e) {}
+          }
+        });
+        try {
+          const blk = (document.queryCommandValue('formatBlock') || 'p').toUpperCase();
+          const sel = document.getElementById('blockStyleSelect');
+          if (['P', 'H1', 'H2', 'H3', 'BLOCKQUOTE'].includes(blk)) sel.value = blk;
+        } catch (e) {}
+      }
+
+      document.addEventListener('selectionchange', () => {
+        if (document.activeElement === wordEditor) updateRibbonStates();
+      });
+
+      // Zoom
+      document.getElementById('zoomSelect').addEventListener('change', (e) => {
+        paperSheet.style.transform = `scale(${e.target.value})`;
+      });
+
+      // Drawer & New Doc
+      document.getElementById('docsDrawerBtn').addEventListener('click', () => {
+        document.getElementById('docsDrawer').classList.toggle('hidden');
+      });
+      document.getElementById('newDocBtn').addEventListener('click', () => {
+        const newDoc = {
+          id: 'doc-' + Date.now().toString(36),
+          title: 'Untitled Document',
+          updatedAt: 'Just now',
+          html: '<h1>Untitled Document</h1><p>Start writing your document here...</p>'
+        };
+        appState.docs.unshift(newDoc);
+        appState.activeDocId = newDoc.id;
+        saveAppState();
+        loadActiveDocIntoEditor();
+        wordEditor.focus();
+      });
+
+      // Export Menu
+      const exportMenu = document.getElementById('exportMenu');
+      document.getElementById('exportBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        syncPopover.classList.add('hidden');
+        exportMenu.classList.toggle('hidden');
+      });
+
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      document.getElementById('exportDocBtn').addEventListener('click', () => {
+        const doc = getActiveDoc();
+        const wordHtml = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'><head><meta charset='utf-8'><title>${escapeHtml(doc.title)}</title></head><body>${doc.html}</body></html>`;
+        downloadFile(`${doc.title.replace(/\s+/g, '_')}.doc`, wordHtml, 'application/msword');
+        exportMenu.classList.add('hidden');
+        showToast('Exported as Word document (.doc)');
+      });
+
+      document.getElementById('exportTxtBtn').addEventListener('click', () => {
+        const doc = getActiveDoc();
+        downloadFile(`${doc.title.replace(/\s+/g, '_')}.txt`, wordEditor.innerText, 'text/plain');
+        exportMenu.classList.add('hidden');
+        showToast('Exported as Plain Text (.txt)');
+      });
+
+      document.getElementById('exportPrintBtn').addEventListener('click', () => {
+        exportMenu.classList.add('hidden');
+        window.print();
+      });
+
+      // Sync Popover & Global Click Close
+      syncPillBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        exportMenu.classList.add('hidden');
+        syncPopover.classList.toggle('hidden');
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#syncPopover') && !e.target.closest('#syncPillBtn')) syncPopover.classList.add('hidden');
+        if (!e.target.closest('#exportMenu') && !e.target.closest('#exportBtn')) exportMenu.classList.add('hidden');
+        if (!e.target.closest('#textColorPop') && !e.target.closest('#textColorBtn')) textColorPop.classList.add('hidden');
+        if (!e.target.closest('#hiliteColorPop') && !e.target.closest('#hiliteColorBtn')) hiliteColorPop.classList.add('hidden');
+      });
+
+      // Share Modal
+      const shareModal = document.getElementById('shareModal');
+      document.getElementById('shareBtn').addEventListener('click', () => {
+        document.getElementById('shareCopyMsg').textContent = '';
+        shareModal.classList.remove('hidden');
+      });
+      document.getElementById('closeShareBtn').addEventListener('click', () => shareModal.classList.add('hidden'));
+      shareModal.addEventListener('click', (e) => { if (e.target === shareModal) shareModal.classList.add('hidden'); });
+
+      function copyInput(id, msg) {
+        const inp = document.getElementById(id);
+        inp.select();
+        try { document.execCommand('copy'); document.getElementById('shareCopyMsg').textContent = msg; } catch (e) {}
+      }
+      document.getElementById('copyCodeBtn').addEventListener('click', () => copyInput('shareCodeInput', 'Share code copied'));
+      document.getElementById('copyLinkBtn').addEventListener('click', () => copyInput('shareLinkInput', 'Document link copied'));
+
+      // Theme Toggle
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        appState.theme = appState.theme === 'light' ? 'dark' : 'light';
+        saveAppState();
+        applyTheme();
+      });
+
+      /* =======================================================================
+         4. TOAST HELPER
+      ======================================================================= */
+      let toastTimer = null;
+      function showToast(msg, onUndo = null) {
+        const wrap = document.getElementById('toastWrap');
+        const undoBtn = document.getElementById('toastUndoBtn');
+        document.getElementById('toastText').textContent = msg;
+        if (onUndo) {
+          undoBtn.classList.remove('hidden');
+          undoBtn.onclick = () => {
+            onUndo();
+            wrap.classList.add('hidden');
+          };
+        } else {
+          undoBtn.classList.add('hidden');
+        }
+        wrap.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => wrap.classList.add('hidden'), onUndo ? 6000 : 3200);
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      /* =======================================================================
+         5. HACKATHON DEMO MODE — REAL BLOCK-LEVEL 3-WAY MERGE ENGINE
+      ======================================================================= */
+      function htmlToBlocks(html) {
+        const div = document.createElement('div');
+        div.innerHTML = html.trim();
+        const blocks = [];
+        Array.from(div.childNodes).forEach((node) => {
+          if (node.nodeType === Node.ELEMENT_NODE) {
+            blocks.push(node.outerHTML);
+          } else if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+            blocks.push(`<p>${escapeHtml(node.textContent.trim())}</p>`);
+          }
+        });
+        return blocks.length ? blocks : ['<p><br></p>'];
+      }
+
+      /**
+       * Block-level 3-way merge:
+       * Compares baseBlocks -> serverBlocks and baseBlocks -> localBlocks.
+       * - Independent prepends/appends or edits to different blocks merge cleanly.
+       * - Same-block divergent edits return { status: 'conflict', conflictBlockIndex, serverBlock, localBlock, ... }.
+       */
+      function mergeBlocks3Way(baseBlocks, serverBlocks, localBlocks) {
+        const baseStr = baseBlocks.join('');
+        const serverStr = serverBlocks.join('');
+        const localStr = localBlocks.join('');
+
+        if (localStr === serverStr) return { status: 'merged', blocks: serverBlocks.slice() };
+        if (localStr === baseStr) return { status: 'merged', blocks: serverBlocks.slice() };
+        if (serverStr === baseStr) return { status: 'merged', blocks: localBlocks.slice() };
+
+        // Detect clean prepends or appends relative to baseBlocks
+        const findSubseq = (arr, sub) => {
+          for (let i = 0; i <= arr.length - sub.length; i++) {
+            let match = true;
+            for (let j = 0; j < sub.length; j++) {
+              if (arr[i + j] !== sub[j]) { match = false; break; }
+            }
+            if (match) return i;
+          }
+          return -1;
+        };
+
+        const sIdx = findSubseq(serverBlocks, baseBlocks);
+        const lIdx = findSubseq(localBlocks, baseBlocks);
+
+        if (sIdx !== -1 && lIdx !== -1) {
+          const sPre = serverBlocks.slice(0, sIdx);
+          const sPost = serverBlocks.slice(sIdx + baseBlocks.length);
+          const lPre = localBlocks.slice(0, lIdx);
+          const lPost = localBlocks.slice(lIdx + baseBlocks.length);
+          const mergedPre = [...lPre, ...sPre];
+          const mergedPost = [...sPost, ...lPost];
+          return { status: 'merged', blocks: [...mergedPre, ...baseBlocks, ...mergedPost] };
+        }
+
+        // Index-by-index 3-way block comparison
+        const maxLen = Math.max(baseBlocks.length, serverBlocks.length, localBlocks.length);
+        const merged = [];
+        for (let i = 0; i < maxLen; i++) {
+          const b = baseBlocks[i] ?? null;
+          const s = serverBlocks[i] ?? null;
+          const l = localBlocks[i] ?? null;
+
+          if (s === l) {
+            if (s !== null) merged.push(s);
+          } else if (l === b) {
+            if (s !== null) merged.push(s);
+          } else if (s === b) {
+            if (l !== null) merged.push(l);
+          } else {
+            return {
+              status: 'conflict',
+              blockIndex: i,
+              serverBlock: s || '',
+              localBlock: l || '',
+              prefixBlocks: merged.slice(),
+              suffixServer: serverBlocks.slice(i + 1)
+            };
+          }
+        }
+        return { status: 'merged', blocks: merged };
+      }
+
+      let demoState = null;
+      const demoTimers = { alex: null, maya: null };
+
+      function initDemoState() {
+        const initBlocks = htmlToBlocks(DEMO_INITIAL_HTML);
+        demoState = {
+          server: {
+            version: 1,
+            blocks: initBlocks.slice(),
+            acceptedOpIds: ['op-init01'],
+            dedupCount: 0,
+            log: [
+              { time: nowTime(), opId: 'op-init01', ver: 1, msg: 'Initial shared document snapshot loaded' }
+            ]
+          },
+          clients: {
+            alex: {
+              name: 'Alex Rivera',
+              otherName: 'Maya Kapoor',
+              online: true,
+              status: 'synced',
+              baseBlocks: initBlocks.slice(),
+              currentBlocks: initBlocks.slice(),
+              pendingOps: [],
+              conflict: null
+            },
+            maya: {
+              name: 'Maya Kapoor',
+              otherName: 'Alex Rivera',
+              online: true,
+              status: 'synced',
+              baseBlocks: initBlocks.slice(),
+              currentBlocks: initBlocks.slice(),
+              pendingOps: [],
+              conflict: null
+            }
+          }
+        };
+      }
+
+      function nowTime() { return new Date().toTimeString().slice(0, 8); }
+      function genOpId() { return 'op-' + Math.random().toString(16).slice(2, 7); }
+
+      function demoSyncClient(who) {
+        const c = demoState.clients[who];
+        if (!c.online) {
+          c.status = 'offline';
+          renderDemo();
+          return;
+        }
+        if (c.conflict) {
+          c.status = 'conflict';
+          renderDemo();
+          return;
+        }
+
+        c.status = 'syncing';
+        renderDemo();
+
+        setTimeout(() => {
+          // Deduplicate any already-accepted opIds
+          const freshOps = [];
+          c.pendingOps.forEach((op) => {
+            if (demoState.server.acceptedOpIds.includes(op.opId)) {
+              demoState.server.dedupCount++;
+              demoState.server.log.unshift({
+                time: nowTime(), opId: op.opId, ver: demoState.server.version,
+                msg: `${c.name}: Duplicate operation safely ignored`
+              });
+            } else {
+              freshOps.push(op);
+            }
+          });
+
+          const res = mergeBlocks3Way(c.baseBlocks, demoState.server.blocks, c.currentBlocks);
+
+          if (res.status === 'conflict') {
+            c.status = 'conflict';
+            c.conflict = {
+              blockIndex: res.blockIndex,
+              serverBlock: res.serverBlock,
+              localBlock: res.localBlock,
+              prefixBlocks: res.prefixBlocks,
+              suffixServer: res.suffixServer
+            };
+            demoState.server.log.unshift({
+              time: nowTime(), opId: freshOps[0]?.opId || genOpId(), ver: demoState.server.version,
+              msg: `Conflict detected on block #${res.blockIndex + 1} for ${c.name}`
+            });
+            renderDemo();
+            return;
+          }
+
+          if (res.blocks.join('') !== demoState.server.blocks.join('')) {
+            demoState.server.version += 1;
+            demoState.server.blocks = res.blocks.slice();
+            const opId = freshOps[freshOps.length - 1]?.opId || genOpId();
+            demoState.server.acceptedOpIds.push(opId);
+            demoState.server.log.unshift({
+              time: nowTime(), opId, ver: demoState.server.version,
+              msg: `${c.name}: Merged & accepted cleanly (v${demoState.server.version})`
+            });
+          }
+
+          c.pendingOps = [];
+          c.baseBlocks = demoState.server.blocks.slice();
+          c.currentBlocks = demoState.server.blocks.slice();
+          c.status = 'synced';
+
+          // Push to the other client if online & clean
+          const otherKey = who === 'alex' ? 'maya' : 'alex';
+          const other = demoState.clients[otherKey];
+          if (other.online && !other.conflict && other.pendingOps.length === 0) {
+            other.baseBlocks = demoState.server.blocks.slice();
+            other.currentBlocks = demoState.server.blocks.slice();
+            other.status = 'synced';
+          }
+
+          renderDemo();
+        }, 280);
+      }
+
+      function demoRecordEdit(who, html) {
+        const c = demoState.clients[who];
+        if (c.conflict) return;
+        c.currentBlocks = htmlToBlocks(html);
+        c.pendingOps.push({ opId: genOpId(), time: nowTime() });
+
+        if (!c.online) {
+          c.status = 'offline';
+          renderDemo(who);
+        } else {
+          c.status = 'syncing';
+          renderDemo(who);
+          clearTimeout(demoTimers[who]);
+          demoTimers[who] = setTimeout(() => demoSyncClient(who), 350);
+        }
+      }
+
+      function resolveDemoConflict(who, mode) {
+        const c = demoState.clients[who];
+        const conf = c.conflict;
+        if (!conf) return;
+
+        const prevServerBlocks = demoState.server.blocks.slice();
+        let chosenBlocks = [];
+        if (mode === 'mine') chosenBlocks = [conf.localBlock];
+        else if (mode === 'theirs') chosenBlocks = [conf.serverBlock];
+        else chosenBlocks = [conf.serverBlock, conf.localBlock];
+
+        const finalBlocks = [...conf.prefixBlocks, ...chosenBlocks, ...conf.suffixServer];
+
+        demoState.server.version += 1;
+        demoState.server.blocks = finalBlocks;
+        const opId = genOpId();
+        demoState.server.acceptedOpIds.push(opId);
+        demoState.server.log.unshift({
+          time: nowTime(), opId, ver: demoState.server.version,
+          msg: `${c.name} resolved conflict (${mode}) — both clients converged`
+        });
+
+        ['alex', 'maya'].forEach((k) => {
+          const cl = demoState.clients[k];
+          cl.conflict = null;
+          cl.pendingOps = [];
+          cl.baseBlocks = finalBlocks.slice();
+          cl.currentBlocks = finalBlocks.slice();
+          cl.status = cl.online ? 'synced' : 'offline';
+        });
+
+        renderDemo();
+        showToast('Edits merged and synced across both users', () => {
+          demoState.server.blocks = prevServerBlocks;
+          ['alex', 'maya'].forEach((k) => {
+            demoState.clients[k].baseBlocks = prevServerBlocks.slice();
+            demoState.clients[k].currentBlocks = prevServerBlocks.slice();
+          });
+          renderDemo();
+        });
+      }
+
+      function renderDemoConflictCard(who) {
+        const c = demoState.clients[who];
+        const el = document.getElementById(who === 'alex' ? 'demoConflictAlex' : 'demoConflictMaya');
+        if (!c.conflict) {
+          el.classList.add('hidden');
+          el.innerHTML = '';
+          return;
+        }
+        el.classList.remove('hidden');
+        el.innerHTML = `
+          <div class="bg-paper border rounded-md p-3.5 space-y-3" style="border-color: var(--st-conflict);">
+            <div>
+              <div class="text-[13px] font-semibold" style="color: var(--st-conflict);">Edits need your review</div>
+              <p class="text-[12px] ink-muted mt-0.5">Both you and ${escapeHtml(c.otherName)} edited the same section while offline. Choose how to keep your work:</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="p-2.5 rounded bg-desk border border-ui">
+                <div class="text-[11px] font-semibold ink-muted mb-1">Your Version</div>
+                <div class="doc-editor !text-[13px] !leading-snug">${c.conflict.localBlock}</div>
+              </div>
+              <div class="p-2.5 rounded bg-desk border border-ui">
+                <div class="text-[11px] font-semibold ink-muted mb-1">${escapeHtml(c.otherName)}'s Version</div>
+                <div class="doc-editor !text-[13px] !leading-snug">${c.conflict.serverBlock}</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-0.5">
+              <button class="btn btn-sm btn-primary" data-res="combine">Combine Both</button>
+              <button class="btn btn-sm" data-res="mine">Keep Mine</button>
+              <button class="btn btn-sm" data-res="theirs">Keep ${escapeHtml(c.otherName.split(' ')[0])}'s</button>
+            </div>
+          </div>
+        `;
+        el.querySelectorAll('[data-res]').forEach((btn) => {
+          btn.addEventListener('click', () => resolveDemoConflict(who, btn.dataset.res));
+        });
+      }
+
+      function renderDemo(skipEditorKey = null) {
+        const labels = {
+          synced: 'Synced',
+          syncing: 'Syncing...',
+          offline: 'Offline — saved locally',
+          conflict: 'Review edits'
+        };
+
+        ['alex', 'maya'].forEach((k) => {
+          const cap = k === 'alex' ? 'Alex' : 'Maya';
+          const c = demoState.clients[k];
+          document.getElementById(`demoStatus${cap}`).className = `status-pill st-${c.status} !h-6 !text-[11.5px] !cursor-default`;
+          document.getElementById(`demoStatusText${cap}`).textContent = labels[c.status];
+          document.getElementById(`demoConnLabel${cap}`).textContent = c.online ? 'Online' : 'Offline';
+          document.getElementById(`demoConnSwitch${cap}`).setAttribute('data-on', String(c.online));
+
+          const ed = document.getElementById(`demoEditor${cap}`);
+          if (skipEditorKey !== k) {
+            const targetHtml = c.currentBlocks.join('');
+            if (ed.innerHTML !== targetHtml) ed.innerHTML = targetHtml;
+          }
+          ed.contentEditable = c.conflict ? 'false' : 'true';
+          renderDemoConflictCard(k);
+        });
+
+        // Update Judge Drawer
+        const totalPending = demoState.clients.alex.pendingOps.length + demoState.clients.maya.pendingOps.length;
+        document.getElementById('judgeServerVer').textContent = `Server v${demoState.server.version}`;
+        document.getElementById('judgePendingCount').textContent = `Pending Ops: ${totalPending}`;
+        document.getElementById('judgeDedupCount').textContent = `Deduplicated: ${demoState.server.dedupCount}`;
+        document.getElementById('judgeLogList').innerHTML = demoState.server.log.map((l) => `
+          <div class="flex items-center gap-3 py-1 border-b border-ui">
+            <span class="ink-muted shrink-0">${l.time}</span>
+            <span class="px-1.5 py-0.5 rounded bg-subtle ink-primary shrink-0">${l.opId}</span>
+            <span class="ink-accent shrink-0">v${l.ver}</span>
+            <span class="ink-primary truncate">${escapeHtml(l.msg)}</span>
+          </div>
+        `).join('');
+      }
+
+      // Demo Mode Switch & Controls
+      const wordAppView = document.getElementById('wordAppView');
+      const demoAppView = document.getElementById('demoAppView');
+      const demoHintBar = document.getElementById('demoHintBar');
+
+      function showDemoHint(text) {
+        document.getElementById('demoHintText').textContent = text;
+        demoHintBar.classList.remove('hidden');
+      }
+      document.getElementById('closeHintBtn').addEventListener('click', () => demoHintBar.classList.add('hidden'));
+
+      document.getElementById('enterDemoBtn').addEventListener('click', () => {
+        if (!demoState) initDemoState();
+        wordAppView.classList.add('hidden');
+        demoAppView.classList.remove('hidden');
+        renderDemo();
+      });
+
+      document.getElementById('exitDemoBtn').addEventListener('click', () => {
+        demoAppView.classList.add('hidden');
+        wordAppView.classList.remove('hidden');
+      });
+
+      document.getElementById('judgeDrawerToggleBtn').addEventListener('click', () => {
+        document.getElementById('judgeDrawer').classList.toggle('hidden');
+      });
+      document.getElementById('closeJudgeDrawerBtn').addEventListener('click', () => {
+        document.getElementById('judgeDrawer').classList.add('hidden');
+      });
+
+      // Demo Editors Input & Switches
+      ['alex', 'maya'].forEach((k) => {
+        const cap = k === 'alex' ? 'Alex' : 'Maya';
+        const ed = document.getElementById(`demoEditor${cap}`);
+        ed.addEventListener('input', () => demoRecordEdit(k, ed.innerHTML));
+
+        document.getElementById(`demoConnSwitch${cap}`).addEventListener('click', () => {
+          const c = demoState.clients[k];
+          c.online = !c.online;
+          if (c.online) demoSyncClient(k);
+          else { c.status = 'offline'; renderDemo(); }
+        });
+
+        // Compact Demo Toolbars
+        const bar = document.querySelector(`[data-demo-toolbar="${k}"]`);
+        bar.querySelectorAll('[data-dcmd]').forEach((btn) => {
+          btn.addEventListener('mousedown', (e) => e.preventDefault());
+          btn.addEventListener('click', () => {
+            ed.focus();
+            document.execCommand(btn.dataset.dcmd, false, null);
+            demoRecordEdit(k, ed.innerHTML);
+          });
+        });
+        bar.querySelectorAll('[data-dblock]').forEach((btn) => {
+          btn.addEventListener('mousedown', (e) => e.preventDefault());
+          btn.addEventListener('click', () => {
+            ed.focus();
+            document.execCommand('formatBlock', false, btn.dataset.dblock);
+            demoRecordEdit(k, ed.innerHTML);
+          });
+        });
+        bar.querySelectorAll('[data-dhilite]').forEach((btn) => {
+          btn.addEventListener('mousedown', (e) => e.preventDefault());
+          btn.addEventListener('click', () => {
+            ed.focus();
+            document.execCommand('hiliteColor', false, btn.dataset.dhilite);
+            demoRecordEdit(k, ed.innerHTML);
+          });
+        });
+      });
+
+      // Judge Scenario 1: Independent Offline Edits
+      document.getElementById('scenarioIndependentBtn').addEventListener('click', () => {
+        initDemoState();
+        demoState.clients.alex.online = false;
+        demoState.clients.maya.online = false;
+        demoState.clients.alex.status = 'offline';
+        demoState.clients.maya.status = 'offline';
+
+        const alexHtml = `<p><span style="background-color:#F4DDD0"><strong>[Alex — Added Offline]</strong> Executive Summary: All launch deliverables are on track for Q1.</span></p>` + DEMO_INITIAL_HTML;
+        const mayaHtml = DEMO_INITIAL_HTML + `<h2>Post-Launch Follow-Up (Maya — Added Offline)</h2><p>Schedule customer feedback interviews within 7 days of release to measure onboarding speed.</p>`;
+
+        demoRecordEdit('alex', alexHtml);
+        demoRecordEdit('maya', mayaHtml);
+        renderDemo();
+        showDemoHint('Both Alex and Maya are offline with independent edits. Reconnect Maya first then Alex (or Alex first then Maya) to show automatic zero-loss merging.');
+      });
+
+      // Judge Scenario 2: Overlapping Conflict
+      document.getElementById('scenarioConflictBtn').addEventListener('click', () => {
+        initDemoState();
+        demoState.clients.alex.online = false;
+        demoState.clients.maya.online = false;
+
+        const blocksA = htmlToBlocks(DEMO_INITIAL_HTML);
+        blocksA[1] = `<p>This brief outlines our <strong>updated April rollout</strong> and regional marketing plan for the spring release.</p>`;
+        const blocksM = htmlToBlocks(DEMO_INITIAL_HTML);
+        blocksM[1] = `<p>This brief outlines our <strong>accelerated March 15 launch</strong> and enterprise partner onboarding checklist.</p>`;
+
+        demoRecordEdit('alex', blocksA.join(''));
+        demoRecordEdit('maya', blocksM.join(''));
+
+        // Reconnect Maya then Alex to trigger the human-friendly conflict card
+        demoState.clients.maya.online = true;
+        demoSyncClient('maya');
+        setTimeout(() => {
+          demoState.clients.alex.online = true;
+          demoSyncClient('alex');
+          showDemoHint('Both edited the same paragraph offline. Resolve the review card on Alex\'s side—both editors will immediately converge.');
+        }, 420);
+      });
+
+      // Reset Demo
+      document.getElementById('scenarioResetBtn').addEventListener('click', () => {
+        initDemoState();
+        demoHintBar.classList.add('hidden');
+        renderDemo();
+      });
+
+      /* =======================================================================
+         6. BOOTSTRAP
+      ======================================================================= */
+      applyTheme();
+      loadActiveDocIntoEditor();
+    })();
+  </script>
+</body>
+</html>
