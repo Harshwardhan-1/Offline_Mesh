@@ -15,7 +15,7 @@ export function DocumentCanvas({ document, onContentChange, onEditorReady }: Doc
   const currentDocumentId = useRef(document.id)
   const onContentChangeRef = useRef(onContentChange)
   useEffect(() => { onContentChangeRef.current = onContentChange }, [onContentChange])
-  const editor = useEditor({ extensions: [StarterKit.configure({ heading: { levels: [1, 2, 3] } }), Underline, TextAlign.configure({ types: ['heading', 'paragraph'] }), Link.configure({ openOnClick: false, HTMLAttributes: { class: 'editor-link' } }), Placeholder.configure({ placeholder: 'Start writing…' })], content: document.content, editorProps: { attributes: { class: 'editor-surface paper-copy' } }, onUpdate: ({ editor: currentEditor }) => onContentChangeRef.current(currentEditor.getHTML()) })
+  const editor = useEditor({ extensions: [StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: false, underline: false }), Underline, TextAlign.configure({ types: ['heading', 'paragraph'] }), Link.configure({ openOnClick: false, HTMLAttributes: { class: 'editor-link' } }), Placeholder.configure({ placeholder: 'Start writing…' })], content: document.content, editorProps: { attributes: { class: 'editor-surface paper-copy' } }, onUpdate: ({ editor: currentEditor }) => onContentChangeRef.current(currentEditor.getHTML()) })
 
   useEffect(() => { onEditorReady(editor); return () => onEditorReady(null) }, [editor, onEditorReady])
   useEffect(() => { if (editor && currentDocumentId.current !== document.id) { editor.commands.setContent(document.content, { emitUpdate: false }); currentDocumentId.current = document.id } }, [document.content, document.id, editor])
