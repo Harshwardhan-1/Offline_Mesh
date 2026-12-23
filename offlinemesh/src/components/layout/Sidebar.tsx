@@ -1,0 +1,13 @@
+import { PanelLeftClose, PanelLeftOpen, Plus, Search } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { DocumentList } from '../documents/DocumentList'
+import type { DemoDocument } from '../../types/document'
+
+interface SidebarProps { documents: DemoDocument[]; activeId: string; collapsed: boolean; onToggle: () => void; onOpenDocument: (document: DemoDocument) => void; onNewDocument: () => void }
+
+export function Sidebar({ documents, activeId, collapsed, onToggle, onOpenDocument, onNewDocument }: SidebarProps) {
+  const [query, setQuery] = useState('')
+  const visibleDocuments = useMemo(() => documents.filter((document) => document.title.toLowerCase().includes(query.toLowerCase())), [documents, query])
+  if (collapsed) return <aside className="hidden w-14 shrink-0 border-r border-[var(--border)] bg-[var(--paper)] py-3 md:block"><button type="button" className="icon-button mx-auto size-9" onClick={onToggle} aria-label="Expand documents sidebar"><PanelLeftOpen size={18} /></button></aside>
+  return <aside className="absolute inset-y-0 left-0 z-20 flex w-72 flex-col border-r border-[var(--border)] bg-[var(--paper)] shadow-xl md:static md:shadow-none"><div className="flex items-center justify-between px-4 pt-4"><h2 className="text-sm font-semibold text-[var(--ink)]">Documents</h2><button type="button" className="icon-button size-8" onClick={onToggle} aria-label="Collapse documents sidebar"><PanelLeftClose size={18} /></button></div><button type="button" onClick={onNewDocument} className="mx-4 mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-sm font-semibold text-[var(--accent-ink)]"><Plus size={17} />New document</button><label className="relative mx-4 mt-4 block"><Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" size={16} /><input aria-label="Search documents" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search documents" className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--desk)] pl-9 pr-3 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]" /></label><div className="sidebar-scrollbar mt-5 min-h-0 flex-1 overflow-y-auto px-3 pb-4"><p className="px-2.5 pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">Recent</p><DocumentList documents={visibleDocuments} activeId={activeId} onOpen={onOpenDocument} /></div><p className="border-t border-[var(--border)] px-4 py-3 text-xs leading-5 text-[var(--muted)]">Sample documents only. Storage is coming in a later phase.</p></aside>
+}
