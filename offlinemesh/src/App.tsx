@@ -1,44 +1,105 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DocumentDashboard } from './components/documents/DocumentDashboard'
 import { AppLayout } from './components/layout/AppLayout'
-import { createDocument, loadDocuments, saveDocuments } from './lib/documentStore'
+import { createDocument, deleteDocument as removeDocument, initializeDocumentStorage, isQuotaError, loadDocuments, saveDocument } from './lib/documentStorage'
 import type { LocalDocument, SaveStatus } from './types/document'
 
 type Page = 'dashboard' | 'editor'
 type Theme = 'light' | 'dark'
 
 function App() {
-  const [documents, setDocuments] = useState<LocalDocument[]>(loadDocuments)
-  const [activeDocumentId, setActiveDocumentId] = useState<string | null>(() => documents[0]?.id ?? null)
+  const [documents, setDocuments] = useState<LocalDocument[]>([])
+  const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null)
   const [page, setPage] = useState<Page>('dashboard')
   const [theme, setTheme] = useState<Theme>('light')
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
+  const [storageMessage, setStorageMessage] = useState<string | undefined>()
+  const [isReady, setIsReady] = useState(false)
   const documentsRef = useRef(documents)
-  const saveTimerRef = useRef<number | undefined>(undefined)
+  const saveTimersRef = useRef(new Map<string, number>())
+  const writeQueueRef = useRef(Promise.resolve())
+  const mutationVersionRef = useRef(0)
 
   useEffect(() => { documentsRef.current = documents }, [documents])
-  useEffect(() => () => { if (saveTimerRef.current !== undefined) window.clearTimeout(saveTimerRef.current) }, [])
-
-  const queueSave = useCallback((nextDocuments: LocalDocument[]) => {
-    if (saveTimerRef.current !== undefined) window.clearTimeout(saveTimerRef.current)
-    setSaveStatus('saving')
-    saveTimerRef.current = window.setTimeout(() => { try { saveDocuments(nextDocuments); setSaveStatus('saved') } catch { setSaveStatus('error') } }, 450)
+  useEffect(() => {
+    let active = true
+    const initialize = async () => {
+      try {
+        await initializeDocumentStorage()
+        const loaded = await loadDocuments()
+        if (!active) return
+        documentsRef.current = loaded
+        setDocuments(loaded)
+        setActiveDocumentId(loaded[0]?.id ?? null)
+      } catch (error) {
+        if (active) { setSaveStatus('error'); setStorageMessage(error instanceof Error ? error.message : 'Unable to initialize local storage.') }
+      } finally { if (active) setIsReady(true) }
+    }
+    void initialize()
+    return () => { active = false; for (const timer of saveTimersRef.current.values()) window.clearTimeout(timer) }
   }, [])
-  const applyDocuments = useCallback((nextDocuments: LocalDocument[]) => { documentsRef.current = nextDocuments; setDocuments(nextDocuments); queueSave(nextDocuments) }, [queueSave])
+
+  const enqueue = useCallback((operation: () => Promise<void>) => {
+    const next = writeQueueRef.current.catch(() => undefined).then(operation)
+    writeQueueRef.current = next.catch(() => undefined)
+    return next
+  }, [])
+
+  const queueDocumentSave = useCallback((document: LocalDocument, attempt = 0, delay = 500) => {
+    const existingTimer = saveTimersRef.current.get(document.id)
+    if (existingTimer !== undefined) window.clearTimeout(existingTimer)
+    const mutationVersion = ++mutationVersionRef.current
+    setSaveStatus('saving')
+    setStorageMessage(undefined)
+    const timer = window.setTimeout(() => {
+      saveTimersRef.current.delete(document.id)
+      void enqueue(async () => {
+        try {
+          await saveDocument(document)
+          if (mutationVersionRef.current === mutationVersion) setSaveStatus('saved')
+        } catch (error) {
+          const message = isQuotaError(error) ? 'Your browser storage is full. Free space and try again.' : 'This change could not be saved locally. Retrying…'
+          if (mutationVersionRef.current === mutationVersion) { setSaveStatus('error'); setStorageMessage(message) }
+          if (!isQuotaError(error) && attempt < 2) queueDocumentSave(document, attempt + 1, 1200)
+        }
+      })
+    }, delay)
+    saveTimersRef.current.set(document.id, timer)
+  }, [enqueue])
+
+  const applyDocuments = useCallback((nextDocuments: LocalDocument[]) => { documentsRef.current = nextDocuments; setDocuments(nextDocuments) }, [])
   const openDocument = (document: LocalDocument) => { setActiveDocumentId(document.id); setPage('editor') }
-  const createNewDocument = () => { const document = createDocument(); applyDocuments([document, ...documentsRef.current]); setActiveDocumentId(document.id); setPage('editor') }
-  const updateDocument = useCallback((id: string, updates: Pick<LocalDocument, 'title' | 'content'>) => { applyDocuments(documentsRef.current.map((document) => document.id === id ? { ...document, ...updates, updatedAt: new Date().toISOString() } : document)) }, [applyDocuments])
+  const createNewDocument = () => { const document = createDocument(); applyDocuments([document, ...documentsRef.current]); setActiveDocumentId(document.id); setPage('editor'); queueDocumentSave(document, 0, 0) }
+  const updateDocument = useCallback((id: string, updates: Pick<LocalDocument, 'title' | 'content'>) => {
+    let changedDocument: LocalDocument | undefined
+    const nextDocuments = documentsRef.current.map((document) => {
+      if (document.id !== id) return document
+      changedDocument = { ...document, ...updates, updatedAt: new Date().toISOString(), localRevision: document.localRevision + 1, syncStatus: 'pending' }
+      return changedDocument
+    })
+    applyDocuments(nextDocuments)
+    if (changedDocument) queueDocumentSave(changedDocument)
+  }, [applyDocuments, queueDocumentSave])
   const deleteDocument = (id: string) => {
     const document = documentsRef.current.find((item) => item.id === id)
     if (!document || !window.confirm(`Delete “${document.title}”? This cannot be undone.`)) return
+    const timer = saveTimersRef.current.get(id)
+    if (timer !== undefined) { window.clearTimeout(timer); saveTimersRef.current.delete(id) }
     const nextDocuments = documentsRef.current.filter((item) => item.id !== id)
     applyDocuments(nextDocuments)
+    const mutationVersion = ++mutationVersionRef.current
+    setSaveStatus('saving')
+    void enqueue(async () => {
+      try { await removeDocument(document); if (mutationVersionRef.current === mutationVersion) setSaveStatus('saved') }
+      catch (error) { if (mutationVersionRef.current === mutationVersion) { setSaveStatus('error'); setStorageMessage(isQuotaError(error) ? 'Your browser storage is full. The document could not be deleted.' : 'The document could not be deleted locally.') } }
+    })
     if (id === activeDocumentId) { setActiveDocumentId(nextDocuments[0]?.id ?? null); setPage(nextDocuments.length ? 'editor' : 'dashboard') }
   }
+
   const activeDocument = documents.find((document) => document.id === activeDocumentId) ?? null
   const toggleTheme = () => setTheme((currentTheme) => currentTheme === 'light' ? 'dark' : 'light')
-
-  return <div className={theme === 'dark' ? 'theme-dark' : ''}>{page === 'dashboard' || !activeDocument ? <DocumentDashboard documents={documents} theme={theme} onToggleTheme={toggleTheme} onOpenDocument={openDocument} onNewDocument={createNewDocument} onDeleteDocument={deleteDocument} /> : <AppLayout activeDocument={activeDocument} documents={documents} saveStatus={saveStatus} theme={theme} onToggleTheme={toggleTheme} onBackToDashboard={() => setPage('dashboard')} onOpenDocument={openDocument} onNewDocument={createNewDocument} onUpdateDocument={updateDocument} onDeleteDocument={deleteDocument} />}</div>
+  if (!isReady) return <div className={theme === 'dark' ? 'theme-dark' : ''}><main className="flex min-h-screen items-center justify-center bg-[var(--desk)] px-6 text-center text-sm text-[var(--muted)]">Opening your local workspace…</main></div>
+  return <div className={theme === 'dark' ? 'theme-dark' : ''}>{page === 'dashboard' || !activeDocument ? <DocumentDashboard documents={documents} theme={theme} onToggleTheme={toggleTheme} onOpenDocument={openDocument} onNewDocument={createNewDocument} onDeleteDocument={deleteDocument} /> : <AppLayout activeDocument={activeDocument} documents={documents} saveStatus={saveStatus} storageMessage={storageMessage} theme={theme} onToggleTheme={toggleTheme} onBackToDashboard={() => setPage('dashboard')} onOpenDocument={openDocument} onNewDocument={createNewDocument} onUpdateDocument={updateDocument} onDeleteDocument={deleteDocument} />}</div>
 }
 
 export default App

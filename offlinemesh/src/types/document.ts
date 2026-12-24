@@ -1,10 +1,24 @@
+import type { JSONContent } from '@tiptap/core'
+
+export type DocumentSyncStatus = 'pending' | 'synced'
+export type SaveStatus = 'saved' | 'saving' | 'error'
+
 export interface LocalDocument {
   id: string
   title: string
-  content: string
+  content: JSONContent
   createdAt: string
   updatedAt: string
+  localRevision: number
+  syncStatus: DocumentSyncStatus
   color: string
 }
 
-export type SaveStatus = 'saved' | 'saving' | 'error'
+export interface PendingOperation {
+  id: string
+  documentId: string
+  operation: 'upsert' | 'delete'
+  localRevision: number
+  updatedAt: string
+  syncStatus: 'pending'
+}

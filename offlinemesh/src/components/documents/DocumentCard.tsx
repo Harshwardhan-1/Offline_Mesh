@@ -1,5 +1,6 @@
 import { ArrowUpRight, Clock3, FileText, Trash2 } from 'lucide-react'
-import { documentPreview, formattedModifiedAt } from '../../lib/documentStore'
+import { formattedModifiedAt } from '../../lib/documentStorage'
+import { documentPreview } from '../../lib/tiptapContent'
 import type { LocalDocument } from '../../types/document'
 
 interface DocumentCardProps { document: LocalDocument; onOpen: (document: LocalDocument) => void; onDelete: (id: string) => void }
