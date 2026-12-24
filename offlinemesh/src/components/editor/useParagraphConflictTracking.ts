@@ -39,6 +39,7 @@ export function useParagraphConflictTracking(
   documentId: string,
 ) {
   const baseline = useRef<ParagraphSnapshot | undefined>(undefined)
+  const hasLocalEdit = useRef(false)
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return
@@ -52,7 +53,10 @@ export function useParagraphConflictTracking(
 
     const flush = () => {
       const snapshot = baseline.current
-      if (!snapshot || editor.isDestroyed) return
+      const editedLocally = hasLocalEdit.current
+      baseline.current = undefined
+      hasLocalEdit.current = false
+      if (!snapshot || !editedLocally || editor.isDestroyed) return
       const content = currentParagraph(editor, snapshot.id)
       if (content !== undefined && content !== snapshot.content) {
         const identity = localCollaboratorIdentity()
@@ -64,7 +68,12 @@ export function useParagraphConflictTracking(
           author: { id: identity.id, name: identity.name },
         })
       }
-      baseline.current = undefined
+    }
+
+    const onTransaction = ({ transaction }: { transaction: { docChanged: boolean; getMeta: (key: string) => unknown } }) => {
+      if (!transaction.docChanged) return
+      if (transaction.getMeta('y-sync$') || transaction.getMeta('paragraphIdentityApplied')) return
+      hasLocalEdit.current = true
     }
 
     const capture = () => {
@@ -79,6 +88,7 @@ export function useParagraphConflictTracking(
 
     editor.on('focus', capture)
     editor.on('selectionUpdate', capture)
+    editor.on('transaction', onTransaction)
     editor.on('blur', flush)
 
     return () => {
@@ -86,6 +96,7 @@ export function useParagraphConflictTracking(
       cancelAnimationFrame(frameId)
       editor.off('focus', capture)
       editor.off('selectionUpdate', capture)
+      editor.off('transaction', onTransaction)
       editor.off('blur', flush)
       flush()
     }

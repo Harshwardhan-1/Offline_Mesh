@@ -9,7 +9,9 @@ import type { Awareness } from 'y-protocols/awareness'
 import { createBaseEditorExtensions } from '../../lib/editorExtensions'
 import { observeConflicts, readConflicts } from '../../lib/conflictEngine'
 import { createLanCollaborationConnection, normalizeLanHostUrl } from '../../lib/lanCollaboration'
-import type { CollaborationProvider, LanCollaborationConnection } from '../../lib/lanCollaboration'
+import { createOnlineCollaborationConnection } from '../../lib/onlineCollaboration'
+import { isOnlineConfigured } from '../../lib/apiClient'
+import { localCollaboratorIdentity } from '../../lib/collaboratorIdentity'
 import { acquireYjsDocument, releaseYjsDocument } from '../../lib/yjsDocumentManager'
 import type { YjsDocumentSession } from '../../lib/yjsDocumentManager'
 import type { LocalDocument } from '../../types/document'
@@ -79,6 +81,8 @@ interface DocumentCanvasProps {
   document: LocalDocument
   collaborationMode: CollaborationMode
   lanConfig: LanConnectionConfig
+  currentUser?: { id: string; displayName: string }
+  authToken?: string
   onDocumentActivity: (preview: string) => void
   onEditorReady: (editor: Editor | null) => void
   onTransportStatus: (status: TransportStatus) => void
@@ -95,6 +99,8 @@ export function DocumentCanvas({
   document,
   collaborationMode,
   lanConfig,
+  currentUser,
+  authToken,
   onDocumentActivity,
   onEditorReady,
   onTransportStatus,
@@ -105,7 +111,6 @@ export function DocumentCanvas({
     session: null,
     error: null,
   })
-  const [lanConnection, setLanConnection] = useState<LanCollaborationConnection | null>(null)
   const documentRef = useRef(document)
   const onTransportStatusRef = useRef(onTransportStatus)
 
@@ -144,74 +149,148 @@ export function DocumentCanvas({
   }, [document.id])
 
   const session = sessionState.documentId === document.id ? sessionState.session : null
+  const lanHostUrl = lanConfig.hostUrl
+  const lanAccessKey = lanConfig.accessKey
 
   useEffect(() => {
-    if (!session || collaborationMode !== 'lan') {
-      onTransportStatusRef.current({ state: 'local' })
-      return
-    }
-    if (!normalizeLanHostUrl(lanConfig.hostUrl) || !lanConfig.accessKey.trim()) {
-      onTransportStatusRef.current({
-        state: 'needs-address',
-        message: 'Enter the LAN host address and access key printed by the host.',
-      })
-      return
-    }
+    if (!session) return
+    const identity = localCollaboratorIdentity(currentUser)
+    session.awareness.setLocalStateField('user', identity)
+  }, [currentUser, session])
+
+  useEffect(() => {
+    if (!session) return
+
     let active = true
-    try {
-      const connection = createLanCollaborationConnection(document.id, session.ydoc, lanConfig)
+    const identity = localCollaboratorIdentity(currentUser)
+    const setStatus = (status: TransportStatus) => {
+      if (active) onTransportStatusRef.current(status)
+    }
+
+    const bindProviderEvents = (
+      connection: {
+        provider: ReturnType<typeof createLanCollaborationConnection>['provider']
+        destroy: () => void
+      },
+      label: 'Online' | 'LAN',
+    ) => {
       const { provider } = connection
-      const setStatus = (status: TransportStatus) => {
-        if (active) onTransportStatusRef.current(status)
+      let connectedOnce = false
+      const onStatus = ({ status }: { status: 'connected' | 'connecting' | 'disconnected' }) => {
+        if (status === 'connected') {
+          connectedOnce = true
+          setStatus(provider.synced ? { state: 'connected' } : { state: 'syncing' })
+        } else if (status === 'connecting') {
+          setStatus({ state: connectedOnce ? 'reconnecting' : 'connecting' })
+        } else {
+          setStatus({
+            state: 'reconnecting',
+            message: `${label} connection dropped. Retrying while local edits remain safe.`,
+          })
+        }
       }
-      const onStatus = ({ status }: { status: 'connected' | 'connecting' | 'disconnected' }) =>
-        setStatus(
-          status === 'connected'
-            ? { state: 'connected' }
-            : status === 'connecting'
-              ? { state: 'connecting' }
-              : {
-                  state: 'reconnecting',
-                  message: 'LAN host connection dropped. Retrying while local edits remain safe.',
-                },
-        )
       const onSync = (synced: boolean) => {
         if (synced) setStatus({ state: 'connected' })
+        else if (provider.wsconnected) setStatus({ state: 'syncing' })
       }
-      const onError = () =>
+      const onError = () => {
         setStatus({
           state: 'error',
           message:
-            'Unable to reach this LAN host. Check the address, access key, firewall, and shared Wi-Fi or hotspot.',
+            label === 'LAN'
+              ? 'Unable to reach this LAN host. Check the address, access key, firewall, and shared Wi-Fi or hotspot.'
+              : 'Unable to reach the online collaboration service. Check your connection and document access.',
         })
+      }
+      const onClosed = ({ code }: { code: number }) => {
+        if (code >= 4400 && code < 4500) {
+          setStatus({
+            state: 'error',
+            message:
+              label === 'LAN'
+                ? 'The LAN host rejected this connection. Verify the access key.'
+                : 'Access to this online document was rejected. Sign in again or ask the owner to share it.',
+          })
+        }
+      }
 
       provider.on('status', onStatus)
       provider.on('sync', onSync)
       provider.on('connection-error', onError)
-      queueMicrotask(() => {
-        if (active) setLanConnection(connection)
-      })
-      onTransportStatusRef.current({ state: 'connecting' })
+      provider.on('closed', onClosed)
+      setStatus({ state: 'connecting' })
 
       return () => {
         active = false
         provider.off('status', onStatus)
         provider.off('sync', onSync)
         provider.off('connection-error', onError)
+        provider.off('closed', onClosed)
         connection.destroy()
-        setLanConnection(null)
       }
-    } catch (error) {
-      onTransportStatusRef.current({
-        state: 'error',
-        message: error instanceof Error ? error.message : 'Unable to configure LAN collaboration.',
-      })
     }
-  }, [collaborationMode, document.id, lanConfig.hostUrl, lanConfig.accessKey, session])
+
+    if (collaborationMode === 'lan') {
+      if (!normalizeLanHostUrl(lanHostUrl) || !lanAccessKey.trim()) {
+        setStatus({
+          state: 'needs-address',
+          message: 'Enter the LAN host address and access key printed by the host.',
+        })
+        return
+      }
+      try {
+        const connection = createLanCollaborationConnection(
+          document.id,
+          session.ydoc,
+          { hostUrl: lanHostUrl, accessKey: lanAccessKey },
+          session.awareness,
+          identity,
+        )
+        return bindProviderEvents(connection, 'LAN')
+      } catch (error) {
+        setStatus({
+          state: 'error',
+          message: error instanceof Error ? error.message : 'Unable to configure LAN collaboration.',
+        })
+        return
+      }
+    }
+
+    if (!isOnlineConfigured()) {
+      setStatus({
+        state: 'local',
+        message: 'Configure VITE_API_URL for online sync, or switch to Local Network mode.',
+      })
+      return
+    }
+    if (!authToken) {
+      setStatus({
+        state: 'needs-auth',
+        message: 'Sign in to sync and collaborate in Online Mode.',
+      })
+      return
+    }
+
+    try {
+      const connection = createOnlineCollaborationConnection(
+        document.id,
+        session.ydoc,
+        authToken,
+        session.awareness,
+        identity,
+      )
+      return bindProviderEvents(connection, 'Online')
+    } catch (error) {
+      setStatus({
+        state: 'error',
+        message: error instanceof Error ? error.message : 'Unable to connect to online collaboration.',
+      })
+      return
+    }
+  }, [authToken, collaborationMode, currentUser, document.id, lanAccessKey, lanHostUrl, session])
 
   const activeState = sessionState.documentId === document.id ? sessionState : null
-  const provider: CollaborationProvider | undefined = lanConnection?.provider ?? session?.provider
-  const editorKey = `${document.id}:${lanConnection ? 'lan' : 'local'}`
+  const editorKey = document.id
 
   return (
     <main className="min-w-0 flex-1 overflow-auto bg-[var(--desk)] px-3 py-6 sm:px-8 sm:py-10">
@@ -221,7 +300,7 @@ export function DocumentCanvas({
       >
         <div className="flex items-center justify-between border-b border-[var(--border)] pb-5">
           <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
-            {collaborationMode === 'lan' ? 'LAN collaborative draft' : 'Local collaborative draft'}
+            {collaborationMode === 'lan' ? 'LAN collaborative draft' : 'Collaborative draft'}
           </span>
           <button type="button" className="icon-button size-8" aria-label="More document options">
             <MoreHorizontal size={18} />
@@ -231,12 +310,12 @@ export function DocumentCanvas({
           <p className="mt-10 rounded-lg border border-[var(--accent)] bg-[var(--chrome)] p-4 text-sm text-[var(--ink)]">
             {activeState.error}
           </p>
-        ) : activeState?.session && provider ? (
+        ) : activeState?.session ? (
           <EditorErrorBoundary resetKey={editorKey}>
             <CollaborativeEditor
               key={editorKey}
               session={activeState.session}
-              provider={provider}
+              currentUser={currentUser}
               onDocumentActivity={onDocumentActivity}
               onEditorReady={onEditorReady}
               onAwarenessChange={onAwarenessChange}
@@ -252,7 +331,7 @@ export function DocumentCanvas({
 
 interface CollaborativeEditorProps {
   session: YjsDocumentSession
-  provider: CollaborationProvider
+  currentUser?: { id: string; displayName: string }
   onDocumentActivity: (preview: string) => void
   onEditorReady: (editor: Editor | null) => void
   onAwarenessChange: (awareness?: Awareness) => void
@@ -260,7 +339,7 @@ interface CollaborativeEditorProps {
 
 function CollaborativeEditor({
   session,
-  provider,
+  currentUser,
   onDocumentActivity,
   onEditorReady,
   onAwarenessChange,
@@ -282,32 +361,30 @@ function CollaborativeEditor({
   }, [onAwarenessChange])
 
   const extensions = useMemo(() => {
-    const base = [
+    const localUser = localCollaboratorIdentity(currentUser)
+    return [
       ...createBaseEditorExtensions(),
       Collaboration.configure({ document: session.ydoc, field: 'content' }),
+      CollaborationCaret.configure({
+        provider: new CaretProviderAdapter(session.awareness),
+        user: { name: localUser.name, color: localUser.color },
+      }),
     ]
-
-    if (provider?.awareness) {
-      const localUser =
-        (provider.awareness.getLocalState()?.user as { name: string; color: string } | undefined) ?? {
-          name: 'Collaborator',
-          color: '#2563eb',
-        }
-      base.push(
-        CollaborationCaret.configure({
-          provider: new CaretProviderAdapter(provider.awareness),
-          user: { name: localUser.name, color: localUser.color },
-        }),
-      )
-    }
-
-    return base
-  }, [provider, session.ydoc])
+    // Keep the TipTap extension list stable for this document session; user updates are pushed via updateUser().
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.awareness, session.ydoc])
 
   const editor = useEditor({
     extensions,
     editorProps: { attributes: { class: 'editor-surface paper-copy' } },
   })
+
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    const localUser = localCollaboratorIdentity(currentUser)
+    session.awareness.setLocalStateField('user', localUser)
+    editor.commands.updateUser({ name: localUser.name, color: localUser.color })
+  }, [currentUser, editor, session.awareness])
 
   useParagraphConflictTracking(editor, session.ydoc, session.documentId)
 
@@ -317,9 +394,9 @@ function CollaborativeEditor({
   }, [editor])
 
   useEffect(() => {
-    onAwarenessChangeRef.current(provider.awareness)
+    onAwarenessChangeRef.current(session.awareness)
     return () => onAwarenessChangeRef.current(undefined)
-  }, [provider.awareness])
+  }, [session.awareness])
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return

@@ -1,16 +1,25 @@
 import { getSchema } from '@tiptap/core'
+import type { JSONContent } from '@tiptap/core'
 import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap'
 import { Awareness } from 'y-protocols/awareness'
 import { IndexeddbPersistence, clearDocument, storeState } from 'y-indexeddb'
 import * as Y from 'yjs'
 import { isYjsMigrationComplete, markYjsMigrationComplete } from './documentStorage'
 import { createBaseEditorExtensions } from './editorExtensions'
-import { emptyDocumentContent } from './tiptapContent'
 import { localCollaboratorIdentity } from './collaboratorIdentity'
 import type { LocalDocument } from '../types/document'
 
 const CONTENT_FRAGMENT = 'content'
 const PERSISTENCE_PREFIX = 'offlinemesh-yjs:'
+
+function hasMeaningfulContent(content?: JSONContent): boolean {
+  if (!content?.content?.length) return false
+  return content.content.some((node) => {
+    if (typeof node.text === 'string' && node.text.trim().length > 0) return true
+    if (node.type && node.type !== 'paragraph' && node.type !== 'doc') return true
+    return hasMeaningfulContent(node)
+  })
+}
 
 export interface LocalAwarenessProvider { awareness: Awareness }
 
@@ -32,9 +41,10 @@ async function prepareSession(session: ManagedSession, document: LocalDocument):
   await session.persistence.whenSynced
   const fragment = session.ydoc.getXmlFragment(CONTENT_FRAGMENT)
   const migrated = await isYjsMigrationComplete(document.id)
-  if (!migrated && fragment.length === 0) {
+  // Only migrate non-empty legacy content so newly joined collaborators never inject extra blank paragraphs.
+  if (!migrated && fragment.length === 0 && hasMeaningfulContent(document.content)) {
     const schema = getSchema(createBaseEditorExtensions())
-    session.ydoc.transact(() => { prosemirrorJSONToYXmlFragment(schema, document.content ?? emptyDocumentContent(), fragment) }, 'offlinemesh-phase5-migration')
+    session.ydoc.transact(() => { prosemirrorJSONToYXmlFragment(schema, document.content!, fragment) }, 'offlinemesh-phase5-migration')
     await storeState(session.persistence, true)
   }
   if (!migrated) await markYjsMigrationComplete(document.id)

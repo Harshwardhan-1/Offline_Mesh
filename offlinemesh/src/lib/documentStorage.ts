@@ -119,6 +119,19 @@ export async function deleteDocument(document: LocalDocument): Promise<void> {
 }
 
 export function createDocument(): LocalDocument { const now = new Date().toISOString(); const content = emptyDocumentContent(); return { id: window.crypto.randomUUID(), title: 'Untitled document', content, preview: documentPreview(content), createdAt: now, updatedAt: now, localRevision: 1, syncStatus: 'pending', color: '#C85A32' } }
+export function createJoinedDocument(id: string, title = 'Shared document', timestamps?: { createdAt?: string; updatedAt?: string }): LocalDocument {
+  const now = new Date().toISOString()
+  return {
+    id,
+    title: title.trim() || 'Shared document',
+    preview: 'Syncing shared document…',
+    createdAt: timestamps?.createdAt ?? now,
+    updatedAt: timestamps?.updatedAt ?? now,
+    localRevision: 1,
+    syncStatus: 'pending',
+    color: '#C85A32',
+  }
+}
 export function isQuotaError(error: unknown): boolean { return error instanceof DOMException && (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED') }
 export function formattedModifiedAt(updatedAt: string): string {
   const modified = new Date(updatedAt)

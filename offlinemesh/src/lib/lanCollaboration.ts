@@ -26,16 +26,23 @@ export function normalizeLanHostUrl(value: string): string | null {
   } catch { return null }
 }
 
-export function createLanCollaborationConnection(documentId: string, document: Y.Doc, config: LanConnectionConfig): LanCollaborationConnection {
+export function createLanCollaborationConnection(
+  documentId: string,
+  document: Y.Doc,
+  config: LanConnectionConfig,
+  awareness?: Awareness,
+  identity?: { id: string; name: string; color: string },
+): LanCollaborationConnection {
   const hostUrl = normalizeLanHostUrl(config.hostUrl)
   if (!hostUrl) throw new Error('Enter a LAN host address such as ws://192.168.1.20:1234.')
   if (!validDocumentId(documentId)) throw new Error('This document has an invalid collaboration identifier.')
   const provider = new WebsocketProvider(`${hostUrl}/collab`, documentId, document, {
     connect: false,
+    awareness,
     params: config.accessKey.trim() ? { key: config.accessKey.trim() } : {},
     maxBackoffTime: 10_000,
   })
-  provider.awareness.setLocalStateField('user', localCollaboratorIdentity())
+  provider.awareness.setLocalStateField('user', identity ?? localCollaboratorIdentity())
   provider.connect()
   return { provider, destroy: () => provider.destroy() }
 }

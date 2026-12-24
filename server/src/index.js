@@ -7,7 +7,7 @@ import rateLimit from 'express-rate-limit'
 import mongoose from 'mongoose'
 import { WebSocketServer } from 'ws'
 import { loadConfig } from './config.js'
-import { configureYjsPersistence, attachAuthenticatedCollaboration } from './collaboration.js'
+import { configureYjsPersistence, attachAuthenticatedCollaboration, flushPendingPersistence } from './collaboration.js'
 import { createApiRouter } from './routes.js'
 
 const config = loadConfig()
@@ -31,6 +31,6 @@ mongoose.connect(config.MONGODB_URI).then(() => {
   server.listen(config.PORT, () => console.log(`OfflineMesh API and collaboration server listening on ${config.PORT}`))
 }).catch((error) => { console.error('Unable to connect to the database.'); if (config.NODE_ENV === 'development') console.error(error.message); process.exit(1) })
 
-function shutdown(signal) { console.log(`Received ${signal}; shutting down.`); websocketServer.clients.forEach((client) => client.close(1001, 'Server is stopping.')); server.close(() => mongoose.disconnect().finally(() => process.exit(0))); setTimeout(() => process.exit(1), 10_000).unref() }
+function shutdown(signal) { console.log(`Received ${signal}; shutting down.`); websocketServer.clients.forEach((client) => client.close(1001, 'Server is stopping.')); server.close(() => flushPendingPersistence().finally(() => mongoose.disconnect()).finally(() => process.exit(0))); setTimeout(() => process.exit(1), 10_000).unref() }
 process.on('SIGINT', () => shutdown('SIGINT'))
 process.on('SIGTERM', () => shutdown('SIGTERM'))
