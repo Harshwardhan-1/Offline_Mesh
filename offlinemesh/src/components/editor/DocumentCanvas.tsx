@@ -6,12 +6,15 @@ import { useEffect, useRef, useState } from 'react'
 import type { Editor } from '@tiptap/core'
 import type { Awareness } from 'y-protocols/awareness'
 import { createBaseEditorExtensions } from '../../lib/editorExtensions'
+import { observeConflicts, readConflicts } from '../../lib/conflictEngine'
 import { createLanCollaborationConnection, normalizeLanHostUrl } from '../../lib/lanCollaboration'
 import type { CollaborationProvider, LanCollaborationConnection } from '../../lib/lanCollaboration'
 import { acquireYjsDocument, releaseYjsDocument } from '../../lib/yjsDocumentManager'
 import type { YjsDocumentSession } from '../../lib/yjsDocumentManager'
 import type { LocalDocument } from '../../types/document'
 import type { CollaborationMode, LanConnectionConfig, TransportStatus } from '../../types/collaboration'
+import { ConflictReviewPanel } from '../conflicts/ConflictReviewPanel'
+import { useParagraphConflictTracking } from './useParagraphConflictTracking'
 
 interface DocumentCanvasProps { document: LocalDocument; collaborationMode: CollaborationMode; lanConfig: LanConnectionConfig; onDocumentActivity: (preview: string) => void; onEditorReady: (editor: Editor | null) => void; onTransportStatus: (status: TransportStatus) => void; onAwarenessChange: (awareness?: Awareness) => void }
 interface SessionState { documentId: string; session: YjsDocumentSession | null; error: string | null }
@@ -67,8 +70,26 @@ interface CollaborativeEditorProps { session: YjsDocumentSession; provider: Coll
 
 function CollaborativeEditor({ session, provider, onDocumentActivity, onEditorReady, onAwarenessChange }: CollaborativeEditorProps) {
   const editor = useEditor({ extensions: [...createBaseEditorExtensions(), Collaboration.configure({ document: session.ydoc, field: 'content' }), CollaborationCaret.configure({ provider, user: provider.awareness.getLocalState()?.user as { name: string; color: string } })], editorProps: { attributes: { class: 'editor-surface paper-copy' } } })
+  useParagraphConflictTracking(editor, session.ydoc, session.documentId)
   useEffect(() => { onEditorReady(editor); return () => onEditorReady(null) }, [editor, onEditorReady])
   useEffect(() => { onAwarenessChange(provider.awareness); return () => onAwarenessChange(undefined) }, [onAwarenessChange, provider.awareness])
   useEffect(() => { if (!editor) return; const handleUpdate = () => onDocumentActivity(editor.getText().replace(/\s+/g, ' ').trim() || 'Empty document'); editor.on('update', handleUpdate); return () => { editor.off('update', handleUpdate) } }, [editor, onDocumentActivity])
-  return <EditorContent editor={editor} className="mt-10 max-w-2xl text-[var(--ink)]" />
+  useEffect(() => {
+    if (!editor) return
+    const applyHighlights = () => {
+      const states = new Map(readConflicts(session.ydoc).filter((conflict) => conflict.status === 'open').map((conflict) => [conflict.paragraphId, 'open']))
+      editor.commands.command(({ tr, state }) => {
+        let changed = false
+        state.doc.descendants((node, position) => {
+          if (node.type.name !== 'paragraph' || !node.attrs.paragraphId) return
+          const nextState = states.get(node.attrs.paragraphId) ?? null
+          if (node.attrs.conflictState !== nextState) { tr.setNodeMarkup(position, undefined, { ...node.attrs, conflictState: nextState }, node.marks); changed = true }
+        })
+        return changed
+      })
+    }
+    applyHighlights()
+    return observeConflicts(session.ydoc, applyHighlights)
+  }, [editor, session.ydoc])
+  return <><EditorContent editor={editor} className="mt-10 max-w-2xl text-[var(--ink)]" />{editor ? <ConflictReviewPanel document={session.ydoc} editor={editor} /> : null}</>
 }

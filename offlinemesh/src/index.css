@@ -52,3 +52,4 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .editor-surface ol { list-style: decimal; }
 .editor-surface a, .editor-link { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .editor-surface .is-editor-empty:first-child::before { color: var(--muted); content: attr(data-placeholder); float: left; height: 0; pointer-events: none; }
+.editor-surface p[data-conflict-state="open"] { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); margin-left: -1rem; padding-left: calc(1rem - 3px); }
