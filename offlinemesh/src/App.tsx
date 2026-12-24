@@ -4,9 +4,15 @@ import { AppLayout } from './components/layout/AppLayout'
 import { createDocument, deleteDocument as removeDocument, initializeDocumentStorage, isQuotaError, loadDocuments, saveDocument } from './lib/documentStorage'
 import { removeYjsDocument } from './lib/yjsDocumentManager'
 import type { LocalDocument, SaveStatus } from './types/document'
+import type { CollaborationMode, LanConnectionConfig, TransportStatus } from './types/collaboration'
 
 type Page = 'dashboard' | 'editor'
 type Theme = 'light' | 'dark'
+const LAN_HOST_STORAGE_KEY = 'offlinemesh.lan-host-url'
+
+function initialLanConfig(): LanConnectionConfig {
+  try { return { hostUrl: window.localStorage.getItem(LAN_HOST_STORAGE_KEY) ?? '', accessKey: '' } } catch { return { hostUrl: '', accessKey: '' } }
+}
 
 function App() {
   const [documents, setDocuments] = useState<LocalDocument[]>([])
@@ -16,6 +22,9 @@ function App() {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved')
   const [storageMessage, setStorageMessage] = useState<string | undefined>()
   const [isReady, setIsReady] = useState(false)
+  const [collaborationMode, setCollaborationMode] = useState<CollaborationMode>('online')
+  const [lanConfig, setLanConfig] = useState<LanConnectionConfig>(initialLanConfig)
+  const [transportStatus, setTransportStatus] = useState<TransportStatus>({ state: 'local' })
   const documentsRef = useRef(documents)
   const saveTimersRef = useRef(new Map<string, number>())
   const writeQueueRef = useRef(Promise.resolve())
@@ -92,6 +101,15 @@ function App() {
     applyDocuments(nextDocuments)
     if (changedDocument) queueDocumentSave(changedDocument)
   }, [applyDocuments, queueDocumentSave])
+  const changeCollaborationMode = useCallback((mode: CollaborationMode) => {
+    setCollaborationMode(mode)
+    setTransportStatus(mode === 'lan' ? { state: 'needs-address', message: 'Enter the LAN host address and access key printed by the host.' } : { state: 'local' })
+  }, [])
+  const changeLanConfig = useCallback((config: LanConnectionConfig) => {
+    setLanConfig(config)
+    try { window.localStorage.setItem(LAN_HOST_STORAGE_KEY, config.hostUrl) } catch { /* Host address is optional convenience data. */ }
+  }, [])
+  const updateTransportStatus = useCallback((status: TransportStatus) => setTransportStatus(status), [])
   const deleteDocument = (id: string) => {
     const document = documentsRef.current.find((item) => item.id === id)
     if (!document || !window.confirm(`Delete “${document.title}”? This cannot be undone.`)) return
@@ -111,7 +129,7 @@ function App() {
   const activeDocument = documents.find((document) => document.id === activeDocumentId) ?? null
   const toggleTheme = () => setTheme((currentTheme) => currentTheme === 'light' ? 'dark' : 'light')
   if (!isReady) return <div className={theme === 'dark' ? 'theme-dark' : ''}><main className="flex min-h-screen items-center justify-center bg-[var(--desk)] px-6 text-center text-sm text-[var(--muted)]">Opening your local workspace…</main></div>
-  return <div className={theme === 'dark' ? 'theme-dark' : ''}>{page === 'dashboard' || !activeDocument ? <DocumentDashboard documents={documents} theme={theme} onToggleTheme={toggleTheme} onOpenDocument={openDocument} onNewDocument={createNewDocument} onDeleteDocument={deleteDocument} /> : <AppLayout activeDocument={activeDocument} documents={documents} saveStatus={saveStatus} storageMessage={storageMessage} theme={theme} onToggleTheme={toggleTheme} onBackToDashboard={() => setPage('dashboard')} onOpenDocument={openDocument} onNewDocument={createNewDocument} onUpdateDocument={updateDocument} onDocumentActivity={recordDocumentActivity} onDeleteDocument={deleteDocument} />}</div>
+  return <div className={theme === 'dark' ? 'theme-dark' : ''}>{page === 'dashboard' || !activeDocument ? <DocumentDashboard documents={documents} theme={theme} onToggleTheme={toggleTheme} onOpenDocument={openDocument} onNewDocument={createNewDocument} onDeleteDocument={deleteDocument} /> : <AppLayout activeDocument={activeDocument} documents={documents} saveStatus={saveStatus} storageMessage={storageMessage} theme={theme} collaborationMode={collaborationMode} lanConfig={lanConfig} transportStatus={transportStatus} onToggleTheme={toggleTheme} onBackToDashboard={() => setPage('dashboard')} onOpenDocument={openDocument} onNewDocument={createNewDocument} onUpdateDocument={updateDocument} onDocumentActivity={recordDocumentActivity} onDeleteDocument={deleteDocument} onCollaborationModeChange={changeCollaborationMode} onLanConfigChange={changeLanConfig} onTransportStatus={updateTransportStatus} />}</div>
 }
 
 export default App

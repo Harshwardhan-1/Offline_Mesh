@@ -6,11 +6,11 @@ import * as Y from 'yjs'
 import { isYjsMigrationComplete, markYjsMigrationComplete } from './documentStorage'
 import { createBaseEditorExtensions } from './editorExtensions'
 import { emptyDocumentContent } from './tiptapContent'
+import { localCollaboratorIdentity } from './collaboratorIdentity'
 import type { LocalDocument } from '../types/document'
 
 const CONTENT_FRAGMENT = 'content'
 const PERSISTENCE_PREFIX = 'offlinemesh-yjs:'
-const LOCAL_USER = { name: 'Local guest', color: '#C85A32' }
 
 export interface LocalAwarenessProvider { awareness: Awareness }
 
@@ -46,7 +46,7 @@ export async function acquireYjsDocument(document: LocalDocument): Promise<YjsDo
   if (existing) { existing.references += 1; return existing.ready }
   const ydoc = new Y.Doc()
   const awareness = new Awareness(ydoc)
-  awareness.setLocalStateField('user', LOCAL_USER)
+  awareness.setLocalStateField('user', localCollaboratorIdentity())
   const persistence = new IndexeddbPersistence(persistenceName(document.id), ydoc)
   const session: ManagedSession = { documentId: document.id, ydoc, persistence, awareness, provider: { awareness }, references: 1, ready: Promise.resolve(undefined as never) }
   session.ready = prepareSession(session, document).catch(async (error: unknown) => {
