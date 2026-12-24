@@ -3,6 +3,9 @@ import { DocumentDashboard } from './components/documents/DocumentDashboard'
 import { AppLayout } from './components/layout/AppLayout'
 import { createDocument, deleteDocument as removeDocument, initializeDocumentStorage, isQuotaError, loadDocuments, saveDocument } from './lib/documentStorage'
 import { removeYjsDocument } from './lib/yjsDocumentManager'
+import { clearSession, createRemoteDocument, deleteRemoteDocument, login, register, savedSession, updateRemoteDocument } from './lib/apiClient'
+import type { AuthenticatedUser } from './lib/apiClient'
+import { AuthPanel } from './components/auth/AuthPanel'
 import type { LocalDocument, SaveStatus } from './types/document'
 import type { CollaborationMode, LanConnectionConfig, TransportStatus } from './types/collaboration'
 
@@ -25,6 +28,8 @@ function App() {
   const [collaborationMode, setCollaborationMode] = useState<CollaborationMode>('online')
   const [lanConfig, setLanConfig] = useState<LanConnectionConfig>(initialLanConfig)
   const [transportStatus, setTransportStatus] = useState<TransportStatus>({ state: 'local' })
+  const [session, setSession] = useState(() => savedSession())
+  const [authScreen, setAuthScreen] = useState(false)
   const documentsRef = useRef(documents)
   const saveTimersRef = useRef(new Map<string, number>())
   const writeQueueRef = useRef(Promise.resolve())
@@ -80,7 +85,7 @@ function App() {
 
   const applyDocuments = useCallback((nextDocuments: LocalDocument[]) => { documentsRef.current = nextDocuments; setDocuments(nextDocuments) }, [])
   const openDocument = (document: LocalDocument) => { setActiveDocumentId(document.id); setPage('editor') }
-  const createNewDocument = () => { const document = createDocument(); applyDocuments([document, ...documentsRef.current]); setActiveDocumentId(document.id); setPage('editor'); queueDocumentSave(document, 0, 0) }
+  const createNewDocument = () => { const document = createDocument(); applyDocuments([document, ...documentsRef.current]); setActiveDocumentId(document.id); setPage('editor'); queueDocumentSave(document, 0, 0); if (session) void createRemoteDocument(session.token, document.id, document.title).catch(() => undefined) }
   const updateDocument = useCallback((id: string, updates: Pick<LocalDocument, 'title'>) => {
     let changedDocument: LocalDocument | undefined
     const nextDocuments = documentsRef.current.map((document) => {
@@ -89,8 +94,8 @@ function App() {
       return changedDocument
     })
     applyDocuments(nextDocuments)
-    if (changedDocument) queueDocumentSave(changedDocument)
-  }, [applyDocuments, queueDocumentSave])
+    if (changedDocument) { queueDocumentSave(changedDocument); if (session) void updateRemoteDocument(session.token, id, changedDocument.title).catch(() => undefined) }
+  }, [applyDocuments, queueDocumentSave, session])
   const recordDocumentActivity = useCallback((id: string, preview: string) => {
     let changedDocument: LocalDocument | undefined
     const nextDocuments = documentsRef.current.map((document) => {
@@ -110,6 +115,7 @@ function App() {
     try { window.localStorage.setItem(LAN_HOST_STORAGE_KEY, config.hostUrl) } catch { /* Host address is optional convenience data. */ }
   }, [])
   const updateTransportStatus = useCallback((status: TransportStatus) => setTransportStatus(status), [])
+  const completeAuthentication = useCallback((nextSession: { token: string; user: AuthenticatedUser }) => { setSession(nextSession); setAuthScreen(false) }, [])
   const deleteDocument = (id: string) => {
     const document = documentsRef.current.find((item) => item.id === id)
     if (!document || !window.confirm(`Delete “${document.title}”? This cannot be undone.`)) return
@@ -120,7 +126,7 @@ function App() {
     const mutationVersion = ++mutationVersionRef.current
     setSaveStatus('saving')
     void enqueue(async () => {
-      try { await removeDocument(document); await removeYjsDocument(document.id); if (mutationVersionRef.current === mutationVersion) setSaveStatus('saved') }
+      try { await removeDocument(document); await removeYjsDocument(document.id); if (session) void deleteRemoteDocument(session.token, document.id).catch(() => undefined); if (mutationVersionRef.current === mutationVersion) setSaveStatus('saved') }
       catch (error) { if (mutationVersionRef.current === mutationVersion) { setSaveStatus('error'); setStorageMessage(isQuotaError(error) ? 'Your browser storage is full. The document could not be deleted.' : 'The document could not be deleted locally.') } }
     })
     if (id === activeDocumentId) { setActiveDocumentId(nextDocuments[0]?.id ?? null); setPage(nextDocuments.length ? 'editor' : 'dashboard') }
@@ -129,7 +135,8 @@ function App() {
   const activeDocument = documents.find((document) => document.id === activeDocumentId) ?? null
   const toggleTheme = () => setTheme((currentTheme) => currentTheme === 'light' ? 'dark' : 'light')
   if (!isReady) return <div className={theme === 'dark' ? 'theme-dark' : ''}><main className="flex min-h-screen items-center justify-center bg-[var(--desk)] px-6 text-center text-sm text-[var(--muted)]">Opening your local workspace…</main></div>
-  return <div className={theme === 'dark' ? 'theme-dark' : ''}>{page === 'dashboard' || !activeDocument ? <DocumentDashboard documents={documents} theme={theme} onToggleTheme={toggleTheme} onOpenDocument={openDocument} onNewDocument={createNewDocument} onDeleteDocument={deleteDocument} /> : <AppLayout activeDocument={activeDocument} documents={documents} saveStatus={saveStatus} storageMessage={storageMessage} theme={theme} collaborationMode={collaborationMode} lanConfig={lanConfig} transportStatus={transportStatus} onToggleTheme={toggleTheme} onBackToDashboard={() => setPage('dashboard')} onOpenDocument={openDocument} onNewDocument={createNewDocument} onUpdateDocument={updateDocument} onDocumentActivity={recordDocumentActivity} onDeleteDocument={deleteDocument} onCollaborationModeChange={changeCollaborationMode} onLanConfigChange={changeLanConfig} onTransportStatus={updateTransportStatus} />}</div>
+  if (authScreen) return <div className={theme === 'dark' ? 'theme-dark' : ''}><AuthPanel onLogin={async (input) => completeAuthentication(await login(input))} onRegister={async (input) => completeAuthentication(await register(input))} onOffline={() => setAuthScreen(false)} /></div>
+  return <div className={theme === 'dark' ? 'theme-dark' : ''}>{page === 'dashboard' || !activeDocument ? <DocumentDashboard documents={documents} theme={theme} currentUser={session?.user} onToggleTheme={toggleTheme} onOpenDocument={openDocument} onNewDocument={createNewDocument} onDeleteDocument={deleteDocument} onAuthenticate={() => setAuthScreen(true)} onLogout={() => { clearSession(); setSession(null) }} /> : <AppLayout activeDocument={activeDocument} documents={documents} saveStatus={saveStatus} storageMessage={storageMessage} theme={theme} collaborationMode={collaborationMode} lanConfig={lanConfig} transportStatus={transportStatus} onToggleTheme={toggleTheme} onBackToDashboard={() => setPage('dashboard')} onOpenDocument={openDocument} onNewDocument={createNewDocument} onUpdateDocument={updateDocument} onDocumentActivity={recordDocumentActivity} onDeleteDocument={deleteDocument} onCollaborationModeChange={changeCollaborationMode} onLanConfigChange={changeLanConfig} onTransportStatus={updateTransportStatus} />}</div>
 }
 
 export default App

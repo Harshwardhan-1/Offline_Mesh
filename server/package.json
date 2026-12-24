@@ -1,0 +1,25 @@
+{
+  "name": "offlinemesh-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "check": "node --check src/index.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.18.0",
+    "sanitize-html": "^2.17.0",
+    "ws": "^8.18.3",
+    "y-websocket": "^1.5.4",
+    "yjs": "^13.6.33",
+    "zod": "^4.1.5"
+  }
+}
