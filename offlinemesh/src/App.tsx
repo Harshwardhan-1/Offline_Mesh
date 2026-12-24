@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { DocumentDashboard } from './components/documents/DocumentDashboard'
 import { AppLayout } from './components/layout/AppLayout'
 import { createDocument, deleteDocument as removeDocument, initializeDocumentStorage, isQuotaError, loadDocuments, saveDocument } from './lib/documentStorage'
+import { removeYjsDocument } from './lib/yjsDocumentManager'
 import type { LocalDocument, SaveStatus } from './types/document'
 
 type Page = 'dashboard' | 'editor'
@@ -71,11 +72,21 @@ function App() {
   const applyDocuments = useCallback((nextDocuments: LocalDocument[]) => { documentsRef.current = nextDocuments; setDocuments(nextDocuments) }, [])
   const openDocument = (document: LocalDocument) => { setActiveDocumentId(document.id); setPage('editor') }
   const createNewDocument = () => { const document = createDocument(); applyDocuments([document, ...documentsRef.current]); setActiveDocumentId(document.id); setPage('editor'); queueDocumentSave(document, 0, 0) }
-  const updateDocument = useCallback((id: string, updates: Pick<LocalDocument, 'title' | 'content'>) => {
+  const updateDocument = useCallback((id: string, updates: Pick<LocalDocument, 'title'>) => {
     let changedDocument: LocalDocument | undefined
     const nextDocuments = documentsRef.current.map((document) => {
       if (document.id !== id) return document
       changedDocument = { ...document, ...updates, updatedAt: new Date().toISOString(), localRevision: document.localRevision + 1, syncStatus: 'pending' }
+      return changedDocument
+    })
+    applyDocuments(nextDocuments)
+    if (changedDocument) queueDocumentSave(changedDocument)
+  }, [applyDocuments, queueDocumentSave])
+  const recordDocumentActivity = useCallback((id: string, preview: string) => {
+    let changedDocument: LocalDocument | undefined
+    const nextDocuments = documentsRef.current.map((document) => {
+      if (document.id !== id) return document
+      changedDocument = { ...document, preview, updatedAt: new Date().toISOString(), localRevision: document.localRevision + 1, syncStatus: 'pending' }
       return changedDocument
     })
     applyDocuments(nextDocuments)
@@ -91,7 +102,7 @@ function App() {
     const mutationVersion = ++mutationVersionRef.current
     setSaveStatus('saving')
     void enqueue(async () => {
-      try { await removeDocument(document); if (mutationVersionRef.current === mutationVersion) setSaveStatus('saved') }
+      try { await removeDocument(document); await removeYjsDocument(document.id); if (mutationVersionRef.current === mutationVersion) setSaveStatus('saved') }
       catch (error) { if (mutationVersionRef.current === mutationVersion) { setSaveStatus('error'); setStorageMessage(isQuotaError(error) ? 'Your browser storage is full. The document could not be deleted.' : 'The document could not be deleted locally.') } }
     })
     if (id === activeDocumentId) { setActiveDocumentId(nextDocuments[0]?.id ?? null); setPage(nextDocuments.length ? 'editor' : 'dashboard') }
@@ -100,7 +111,7 @@ function App() {
   const activeDocument = documents.find((document) => document.id === activeDocumentId) ?? null
   const toggleTheme = () => setTheme((currentTheme) => currentTheme === 'light' ? 'dark' : 'light')
   if (!isReady) return <div className={theme === 'dark' ? 'theme-dark' : ''}><main className="flex min-h-screen items-center justify-center bg-[var(--desk)] px-6 text-center text-sm text-[var(--muted)]">Opening your local workspace…</main></div>
-  return <div className={theme === 'dark' ? 'theme-dark' : ''}>{page === 'dashboard' || !activeDocument ? <DocumentDashboard documents={documents} theme={theme} onToggleTheme={toggleTheme} onOpenDocument={openDocument} onNewDocument={createNewDocument} onDeleteDocument={deleteDocument} /> : <AppLayout activeDocument={activeDocument} documents={documents} saveStatus={saveStatus} storageMessage={storageMessage} theme={theme} onToggleTheme={toggleTheme} onBackToDashboard={() => setPage('dashboard')} onOpenDocument={openDocument} onNewDocument={createNewDocument} onUpdateDocument={updateDocument} onDeleteDocument={deleteDocument} />}</div>
+  return <div className={theme === 'dark' ? 'theme-dark' : ''}>{page === 'dashboard' || !activeDocument ? <DocumentDashboard documents={documents} theme={theme} onToggleTheme={toggleTheme} onOpenDocument={openDocument} onNewDocument={createNewDocument} onDeleteDocument={deleteDocument} /> : <AppLayout activeDocument={activeDocument} documents={documents} saveStatus={saveStatus} storageMessage={storageMessage} theme={theme} onToggleTheme={toggleTheme} onBackToDashboard={() => setPage('dashboard')} onOpenDocument={openDocument} onNewDocument={createNewDocument} onUpdateDocument={updateDocument} onDocumentActivity={recordDocumentActivity} onDeleteDocument={deleteDocument} />}</div>
 }
 
 export default App

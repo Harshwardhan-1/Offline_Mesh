@@ -6,7 +6,9 @@ export type SaveStatus = 'saved' | 'saving' | 'error'
 export interface LocalDocument {
   id: string
   title: string
-  content: JSONContent
+  /** Legacy TipTap JSON retained only until this document is migrated to Yjs. */
+  content?: JSONContent
+  preview: string
   createdAt: string
   updatedAt: string
   localRevision: number

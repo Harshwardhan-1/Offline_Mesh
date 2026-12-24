@@ -1,5 +1,5 @@
 import type { LocalDocument, PendingOperation } from '../types/document'
-import { emptyDocumentContent, legacyHtmlToTipTapJson } from './tiptapContent'
+import { documentPreview, emptyDocumentContent, legacyHtmlToTipTapJson } from './tiptapContent'
 
 const DATABASE_NAME = 'offlinemesh'
 const DATABASE_VERSION = 1
@@ -8,6 +8,7 @@ const OPERATIONS_STORE = 'pendingOperations'
 const META_STORE = 'metadata'
 const PHASE_TWO_STORAGE_KEY = 'offlinemesh.phase2.documents'
 const MIGRATION_KEY = 'phase2-localstorage-migrated'
+const YJS_MIGRATION_KEY_PREFIX = 'phase5-yjs-migrated:'
 
 interface MetadataRecord { key: string; value: boolean }
 interface LegacyDocument { id: string; title: string; content: string; createdAt: string; updatedAt: string; color: string }
@@ -38,7 +39,9 @@ function legacyDocuments(): LegacyDocument[] {
   try { const raw = window.localStorage.getItem(PHASE_TWO_STORAGE_KEY); if (!raw) return []; const parsed: unknown = JSON.parse(raw); return Array.isArray(parsed) && parsed.every(validLegacyDocument) ? parsed : [] } catch { return [] }
 }
 
-function convertLegacyDocument(document: LegacyDocument): LocalDocument { return { id: document.id, title: document.title, content: legacyHtmlToTipTapJson(document.content), createdAt: document.createdAt, updatedAt: document.updatedAt, localRevision: 1, syncStatus: 'pending', color: document.color } }
+function convertLegacyDocument(document: LegacyDocument): LocalDocument { const content = legacyHtmlToTipTapJson(document.content); return { id: document.id, title: document.title, content, preview: documentPreview(content), createdAt: document.createdAt, updatedAt: document.updatedAt, localRevision: 1, syncStatus: 'pending', color: document.color } }
+
+function normalizeDocument(document: LocalDocument): LocalDocument { return { ...document, preview: document.preview ?? documentPreview(document.content ?? emptyDocumentContent()) } }
 
 async function migrationCompleted(database: IDBDatabase): Promise<boolean> {
   const transaction = database.transaction(META_STORE, 'readonly')
@@ -67,21 +70,38 @@ async function migratePhaseTwoDocuments(database: IDBDatabase): Promise<void> {
 
 export async function initializeDocumentStorage(): Promise<void> { const database = await openDatabase(); await migratePhaseTwoDocuments(database) }
 
+export async function isYjsMigrationComplete(documentId: string): Promise<boolean> {
+  const database = await openDatabase()
+  const transaction = database.transaction(META_STORE, 'readonly')
+  const record = await requestAsPromise(transaction.objectStore(META_STORE).get(`${YJS_MIGRATION_KEY_PREFIX}${documentId}`) as IDBRequest<MetadataRecord | undefined>)
+  await transactionAsPromise(transaction)
+  return record?.value === true
+}
+
+export async function markYjsMigrationComplete(documentId: string): Promise<void> {
+  const database = await openDatabase()
+  const transaction = database.transaction(META_STORE, 'readwrite')
+  transaction.objectStore(META_STORE).put({ key: `${YJS_MIGRATION_KEY_PREFIX}${documentId}`, value: true } satisfies MetadataRecord)
+  await transactionAsPromise(transaction)
+}
+
 export async function loadDocuments(): Promise<LocalDocument[]> {
   const database = await openDatabase()
   const transaction = database.transaction(DOCUMENTS_STORE, 'readonly')
   const records = await requestAsPromise(transaction.objectStore(DOCUMENTS_STORE).getAll() as IDBRequest<LocalDocument[]>)
   await transactionAsPromise(transaction)
-  return records.sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
+  return records.map(normalizeDocument).sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
 }
 
 export async function saveDocument(document: LocalDocument): Promise<void> {
   const database = await openDatabase()
+  const migrated = await isYjsMigrationComplete(document.id)
+  const documentRecord = migrated ? (() => { const { content: _legacyContent, ...metadata } = document; return metadata })() : document
   const transaction = database.transaction([DOCUMENTS_STORE, OPERATIONS_STORE], 'readwrite')
   const documents = transaction.objectStore(DOCUMENTS_STORE)
   const existing = await requestAsPromise(documents.get(document.id) as IDBRequest<LocalDocument | undefined>)
   if (!existing || existing.localRevision < document.localRevision) {
-    documents.put(document)
+    documents.put(documentRecord)
     const pending: PendingOperation = { id: `${document.id}:upsert`, documentId: document.id, operation: 'upsert', localRevision: document.localRevision, updatedAt: document.updatedAt, syncStatus: 'pending' }
     transaction.objectStore(OPERATIONS_STORE).put(pending)
   }
@@ -98,7 +118,7 @@ export async function deleteDocument(document: LocalDocument): Promise<void> {
   await transactionAsPromise(transaction)
 }
 
-export function createDocument(): LocalDocument { const now = new Date().toISOString(); return { id: window.crypto.randomUUID(), title: 'Untitled document', content: emptyDocumentContent(), createdAt: now, updatedAt: now, localRevision: 1, syncStatus: 'pending', color: '#C85A32' } }
+export function createDocument(): LocalDocument { const now = new Date().toISOString(); const content = emptyDocumentContent(); return { id: window.crypto.randomUUID(), title: 'Untitled document', content, preview: documentPreview(content), createdAt: now, updatedAt: now, localRevision: 1, syncStatus: 'pending', color: '#C85A32' } }
 export function isQuotaError(error: unknown): boolean { return error instanceof DOMException && (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED') }
 export function formattedModifiedAt(updatedAt: string): string {
   const modified = new Date(updatedAt)
