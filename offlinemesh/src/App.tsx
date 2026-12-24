@@ -22,6 +22,7 @@ function App() {
 
   useEffect(() => { documentsRef.current = documents }, [documents])
   useEffect(() => {
+    const saveTimers = saveTimersRef.current
     let active = true
     const initialize = async () => {
       try {
@@ -36,7 +37,7 @@ function App() {
       } finally { if (active) setIsReady(true) }
     }
     void initialize()
-    return () => { active = false; for (const timer of saveTimersRef.current.values()) window.clearTimeout(timer) }
+    return () => { active = false; for (const timer of saveTimers.values()) window.clearTimeout(timer) }
   }, [])
 
   const enqueue = useCallback((operation: () => Promise<void>) => {
@@ -45,7 +46,7 @@ function App() {
     return next
   }, [])
 
-  const queueDocumentSave = useCallback((document: LocalDocument, attempt = 0, delay = 500) => {
+  const queueDocumentSave = useCallback(function scheduleDocumentSave(document: LocalDocument, attempt = 0, delay = 500) {
     const existingTimer = saveTimersRef.current.get(document.id)
     if (existingTimer !== undefined) window.clearTimeout(existingTimer)
     const mutationVersion = ++mutationVersionRef.current
@@ -60,7 +61,7 @@ function App() {
         } catch (error) {
           const message = isQuotaError(error) ? 'Your browser storage is full. Free space and try again.' : 'This change could not be saved locally. Retrying…'
           if (mutationVersionRef.current === mutationVersion) { setSaveStatus('error'); setStorageMessage(message) }
-          if (!isQuotaError(error) && attempt < 2) queueDocumentSave(document, attempt + 1, 1200)
+          if (!isQuotaError(error) && attempt < 2) scheduleDocumentSave(document, attempt + 1, 1200)
         }
       })
     }, delay)

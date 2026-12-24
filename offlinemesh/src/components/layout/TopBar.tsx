@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronDown, Moon, Network, Share2, Sun } from 'lucide-rea
 import { useState } from 'react'
 import { CollaboratorAvatars } from '../collaboration/CollaboratorAvatars'
 import { ConnectionStatus } from '../collaboration/ConnectionStatus'
+import { PwaInstallButton } from '../pwa/PwaInstallButton'
 import type { SaveStatus } from '../../types/document'
 
 type Theme = 'light' | 'dark'
@@ -34,6 +35,7 @@ export function TopBar({ title, isEditor = false, theme, onToggleTheme, onBackTo
 
       <div className="ml-auto flex items-center gap-2">
         {isEditor ? <><ConnectionStatus saveStatus={saveStatus} storageMessage={storageMessage} /><div className="hidden items-center rounded-lg border border-[var(--border)] bg-[var(--desk)] p-0.5 lg:flex" aria-label="Demonstration connection mode selector">{modes.map((mode) => <button key={mode.value} type="button" onClick={() => setCurrentMode(mode.value)} className={`rounded-md px-2.5 py-1 text-xs font-medium ${mode.value === currentMode ? 'bg-[var(--paper)] text-[var(--ink)] shadow-sm' : 'text-[var(--muted)]'}`} title="Demonstration only; connection modes arrive in a later phase">{mode.label}</button>)}</div><button type="button" className="hidden items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-2 text-sm font-semibold text-[var(--accent-ink)] sm:inline-flex" title="Sharing is not yet available"><Share2 size={15} />Share</button><CollaboratorAvatars /></> : null}
+        <PwaInstallButton compact={isEditor} />
         <button type="button" className="icon-button size-9" onClick={onToggleTheme} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`} title="Switch theme">{theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}</button>
         <button type="button" className="flex size-9 items-center justify-center rounded-full bg-[#6d5848] text-xs font-bold text-white" aria-label="Profile menu">AR</button>
         <ChevronDown className="hidden text-[var(--muted)] md:block" size={15} aria-hidden="true" />
